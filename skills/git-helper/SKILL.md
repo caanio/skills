@@ -107,6 +107,11 @@ The "Rules applied" line and `git log -1 --format='%h %s%n%n%b'` go in the reply
      Step 1 then reads the index as it now stands.
 - **Fetch unreachable** (offline / LAN-only remote) → say so in one line, note ahead/behind info is stale, and go on:
   the commit stays on this machine, and the push waits for Step 7's ok either way. Report the fetch result in every run, reachable or not.
+- **Detached HEAD** (`## HEAD (no branch)`, outside Behind remote item 2's hold) → say so in one line and end the run:
+  a commit there belongs to no branch, and Step 7 has no branch name to push it to.
+- **No upstream** (`git status -sb` names a branch with no `...<remote>/<branch>` after it: `## main`, or `## No commits yet on main`;
+  `git fetch` still exits 0, even with no remote) → say so in one line:
+  there is no ahead/behind to read and nothing to pull. Go on to Step 1; Step 7 names where its push target comes from.
 - Record the **base** for Step 6 and show it, after any pull in this step: the base the user names;
   otherwise, on this task's first run, `git rev-parse --short HEAD`.
   Later runs in the same task use the HEAD the previous Step 6 last reviewed.
@@ -151,6 +156,13 @@ There, `ok` means every hit is safe to commit and runs the block;
 naming a hit as real, or `no`, ends the run with the real index untouched.
 Keep this question out of a choice dialog (such as Claude Code's `AskUserQuestion`):
 the dialog covers the text above it, so the user would rule on hits they never saw.
+
+**A failed scan** (Auto path condition 3 defines it; in a worktree, `WORKTREE.md`'s Step 2 does;
+in a main tree, e.g. `git diff` exiting 128 prints `status: 128 1 1 1`) may have read none of the diff:
+fix the cause, re-run any preview command that failed, then run the scan once more.
+A scan that still fails goes in the Step 4 reply marked unscanned, with its command, raw output and status,
+any line it printed numbered as a hit and ruled on as the paragraph above says;
+there `ok` also commits whatever that scan did not read, and `no` ends the run with the real index untouched.
 
 **2a. Secrets** — credentials that grant access, in added lines only; keywords, token formats and `pass`/`passwd`/`pwd` assignments:
 
@@ -215,7 +227,7 @@ read every added line for them by eye and say so in the "Rules applied" line.
   What the user approves is exactly what lands in the log.
   The push gets its own block in Step 7, after Step 6's review loop.
 - **The reply is the run's one stop**, besides Step 0's offer when the branch is behind: Step 0's fetch result, Step 1's list, both scans'
-  commands and raw output with any hits numbered, Step 3's verdict, then the block,
+  commands and raw output with any hits numbered and any scan marked unscanned (Step 2), Step 3's verdict, then the block,
   and a last line naming the replies.
 
 **Example output:**
