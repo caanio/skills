@@ -24,12 +24,15 @@ description: "Commit workflow: preview the commit, scan it for secrets and PII, 
      Needs a git whose `add` and `restore` take `--pathspec-from-file` [unconfirmed: the first release with it is not looked up].
    - This rule and Core Rule 2 bind the real index; Step 2's `GIT_INDEX_FILE` commands write only the preview.
    - In a linked worktree, the locations and the `-C` prefix take [`WORKTREE.md`](WORKTREE.md)'s literal form (Step 0 decides).
+   - The one other write to the real index is Step 7's sync, after its own ok: the `git pull --rebase --autostash`
+     and its hold's `git restore --staged <file>`, which names a conflicted file as `git status` prints it.
 
 2. **Separate analysis from execution**:
    - Analysis (Steps 0–4): use only commands that leave the real index and working tree untouched —
      `git status`, `git diff`, `git log` (Step 3), `git fetch` (Step 0),
      and Step 2's preview commands, which write only the preview index and the path file.
    - Execution (Step 5): each command of the block is a Bash call of its own, never chained to another command or to a file edit.
+     Step 7's sync, after its own ok, is the one other execution (Core Rule 1 names its index writes).
 
 3. **Format**: Follow **Conventional Commits** (`<type>: <description>`).
 
@@ -40,6 +43,8 @@ description: "Commit workflow: preview the commit, scan it for secrets and PII, 
 6. **[NEVER VIOLATE] Secrets scan and personal-data (PII) scan must both run and be shown, every commit, no exceptions**:
    - Run both Step 2 scans on the preview diff before ever presenting a draft message — never skip either, never infer "probably clean" from file names or diff size.
    - Paste the actual commands and their raw output (even when empty/clean) into the response — a one-line claim like "secrets scan clean" or "PII clean" without shown output does not satisfy this rule.
+     The one shorter form is the one Step 4's later-report rule allows, on its conditions.
+     Commits a Step 7 sync rewrote through a conflict are scanned there.
    - Any hit puts the run on the manual path, and the user rules on it in the Step 4 reply, as Step 2 describes.
 
 7. **[NEVER VIOLATE] Commit message language follows the repo's own git log**:
@@ -57,12 +62,12 @@ description: "Commit workflow: preview the commit, scan it for secrets and PII, 
 The user's standing authorization to commit without stopping when nothing needs their eyes.
 It covers the commit alone: a commit stays on this machine, and the push always gets Step 7's draft and ok.
 It holds while every condition below holds. The first condition that fails puts the run on the manual path
-from that step on, until this git-helper run ends; the manual path's one stop is the Step 4 reply (besides Step 0's behind-remote offer).
+from that step on, until this git-helper run ends; the manual path's one stop is the Step 4 reply.
 Neither path writes the real index before Step 5.
 It covers a run's first commit; a fix commit inside Step 6 takes the manual path.
 
-1. Step 0: the branch has an upstream and is not behind it.
-   A fetch that cannot reach the upstream leaves this condition standing; Step 0 reports it.
+1. Step 0: the branch has an upstream.
+   Being behind it, or a fetch that cannot reach it, leaves this condition standing; Step 0 reports either.
 2. Step 1: list paths with `git status --porcelain --untracked-files=all`, one file per line.
    Every path is one this session wrote with its own tool calls for this task.
    Any of these fails the condition: a path staged before this run, a partly staged `MM` path, a `*.bak-*` file,
@@ -74,7 +79,7 @@ It covers a run's first commit; a fix commit inside Step 6 takes the manual path
    Clean means no output, the last `grep` exits 1, and every earlier stage exits 0 (a `grep` may also exit 1).
    Any other status, at any stage, or a blank status, is a failed scan. The eye-read also finds nothing,
    and the preview's `--numstat` (Step 2) shows no binary file (a `-<TAB>-` line): a scan cannot read one.
-   Core Rule 6 still applies: paste the commands and their raw output.
+   Core Rule 6 still applies: paste the commands and their raw output (Step 4's later-report rule applies).
 4. Step 3: the repo has commit history.
 
 On the auto path, Step 4 writes the block to every rule in it and skips only the draft display and its stop;
@@ -83,38 +88,33 @@ The "Rules applied" line and `git log -1 --format='%h %s%n%n%b'` go in the reply
 
 ## Workflow
 
-### 0. Sync Check (last-line defence)
+### 0. Remote Check
 
 - First run `git rev-parse --path-format=absolute --git-dir --git-common-dir`. Two different paths mean a linked worktree:
   read [`WORKTREE.md`](WORKTREE.md) now and spell every command of this run its way, Step 0's fetch included.
   A harness refusing a command for its form mid-run switches the run to `WORKTREE.md` from that command on;
   a refusal at Step 5 follows `WORKTREE.md`'s restart rule before anything else runs.
 - Run `git fetch` (short timeout, e.g. `GIT_SSH_COMMAND="ssh -o ConnectTimeout=5 -o BatchMode=yes" git fetch`), then `git status -sb`.
-- **Behind remote** → warn and offer to resolve now with `git pull --rebase --autostash`:
-  fixing divergence before commit beats rebasing a finished commit through conflicts.
-  Until the autostash reapplies, it lives in this worktree's own rebase directory, apart from the stash stack every worktree of the repo shares;
-  a rebase that conflicts keeps it there until `git rebase --continue` or `--abort`. After the pull, in this order:
-  1. ⚠️ On "Applying autostash resulted in conflicts", run `git rev-parse 'stash@{0}'` at once and keep the hash:
-     the working tree holds conflict markers, and git also stores the autostash on that shared stack
-     under the message `autostash`, which other worktrees' entries can share.
-  2. A pull that stopped on a conflict, in the rebase or in the autostash, goes to the user and holds the run at Step 0
-     until `git status -sb` names the branch again (not `## HEAD (no branch)`) and shows no `UU` line;
-     a resolved autostash file leaves `UU` with `git restore --staged <file>`, which keeps it unstaged.
-  3. With a hash kept in 1, run `git stash list --format='%gd %H %gs'`
-     and drop the entry carrying that hash by its exact ref (`git stash drop 'stash@{n}'`).
-  4. Run `git status -sb` again, compare its first column with Step 0's first `git status -sb`,
-     and tell the user which files lost their staging (a clean reapply or an `--abort` returns staged edits to tracked files unstaged).
-     Step 1 then reads the index as it now stands.
+- **Behind remote** → report the behind count (`behind N` inside the brackets of `git status -sb`'s first line, `[ahead M, behind N]` when both) with the fetch result; go on, and Step 7 syncs before the push.
+  A sync here replays the same local commits through the same conflicts, only earlier,
+  and the push cannot land until the branch holds the upstream, so the sync waits for Step 7.
+  The **likely conflicts** are the paths on two lists: the upstream's, `git diff --name-only --no-renames HEAD...@{u}`
+  (a rename gives both names), and this side's: here the commit's Step 1 paths, at Step 7 the unpushed commits'
+  (`git diff --name-only --no-renames @{u}...HEAD`). The lists are for matching, not for the reply.
+  After Step 1, any likely conflicts go in one **overlap line**:
+  in the Step 4 reply, or on the Auto path in the reply after the commit. None → no overlap line.
 - **Fetch unreachable** (offline / LAN-only remote) → say so in one line, note ahead/behind info is stale, and go on:
   the commit stays on this machine, and the push waits for Step 7's ok either way. Report the fetch result in every run, reachable or not.
-- **Detached HEAD** (`## HEAD (no branch)`, outside Behind remote item 2's hold) → say so in one line and end the run:
+- **Detached HEAD or a rebase in progress** (`## HEAD (no branch)`) → say so in one line and end the run:
   a commit there belongs to no branch, and Step 7 has no branch name to push it to.
+  A Step 7 sync held at its item 2 resumes there once the conflict is resolved.
 - **No upstream** (`git status -sb` names a branch with no `...<remote>/<branch>` after it: `## main`, or `## No commits yet on main`;
   `git fetch` still exits 0, even with no remote) → say so in one line:
   there is no ahead/behind to read and nothing to pull. Go on to Step 1; Step 7 names where its push target comes from.
-- Record the **base** for Step 6 and show it, after any pull in this step: the base the user names;
+- Record the **base** for Step 6 and show it: the base the user names;
   otherwise, on this task's first run, `git rev-parse --short HEAD`.
-  Later runs in the same task use the HEAD the previous Step 6 last reviewed.
+  Later runs in the same task use the newer of two HEADs: the one the previous Step 6 round reviewed up to,
+  and the one the last Step 7 sync left (a sync rewrites the hashes Step 6 reviewed).
 
 ### 1. Choose the Commit's Paths
 
@@ -224,11 +224,22 @@ read every added line for them by eye and say so in the "Rules applied" line.
   The unstage file lists only paths that are staged now: `restore --staged` errors on a path that is neither in HEAD nor staged,
   and fails the whole call. The commit's path file also takes the old path of a rename and a path deleted in the working tree
   (`D`, written like any other line); `git add` stages both removals.
-  What the user approves is exactly what lands in the log.
+  What the user approves is exactly what lands in the log, until a Step 7 sync replays it.
   The push gets its own block in Step 7, after Step 6's review loop.
-- **The reply is the run's one stop**, besides Step 0's offer when the branch is behind: Step 0's fetch result, Step 1's list, both scans'
+- **The reply is the run's one stop**: Step 0's fetch result and the overlap line when there is one, Step 1's list, both scans'
   commands and raw output with any hits numbered and any scan marked unscanned (Step 2), Step 3's verdict, then the block,
   and a last line naming the replies.
+- **A later report shows what changed.** From the task's second commit on (Step 6 fix commits included),
+  the report opens with the commit's number in the task and the one it is compared with
+  (`Commit 3 of this task — showing what changed since commit 2`), then:
+  - the fetch result and Step 3's verdict, when unchanged, share one line carrying their values
+    (`Unchanged: fetch up to date with origin/main · language English`); a run that skipped Step 0 (a Step 6 fix commit) writes `fetch: not re-run`;
+  - a clean scan whose command matches the one last shown in full in this conversation shows its name and status line alone
+    (`Secrets scan: no output · status: 0 0 0 1 (command unchanged)`); with no such command in view, the scan shows in full;
+  - a scan with a hit or a failure shows its command and raw output in full, as Step 2 says.
+
+  Step 1's list, the overlap line, the block and the "Rules applied" line show in full: the list and the block are what the ok approves.
+  On the Auto path, the reply after the commit applies this rule to what it shows.
 
 **Example output:**
 ```
@@ -327,7 +338,31 @@ the commit, it would leave no point at which these reviews can run.
 
 ### 7. Push
 
-Once the loop closes, read the HEAD hash (`git rev-parse HEAD`), draft the exact
+**Sync first.** Once the loop closes, run Step 0's fetch and `git status -sb`.
+No upstream → go to the draft. Fetch unreachable → say so; the draft follows, marked as possibly rejected.
+Behind → name the likely conflicts (Step 0 defines them; both lists computed after this fetch),
+then offer `git pull --rebase --autostash` and stop:
+a pinned push from a branch behind its upstream is rejected as non-fast-forward.
+"pull" or "ok" runs it; "no" ends the run with the commits left on this machine.
+Until the autostash reapplies, it lives in this worktree's own rebase directory, apart from the stash stack every worktree of the repo shares;
+a rebase that conflicts keeps it there until `git rebase --continue` or `--abort`. After the pull, in this order:
+1. ⚠️ On "Applying autostash resulted in conflicts", run `git rev-parse 'stash@{0}'` at once and keep the hash:
+   the working tree holds conflict markers, and git also stores the autostash on that shared stack
+   under the message `autostash`, which other worktrees' entries can share.
+2. A pull that stopped on a conflict, in the rebase or in the autostash, goes to the user and holds the run at Step 7
+   until `git status -sb` names the branch again (not `## HEAD (no branch)`) and shows no `UU` line;
+   a resolved autostash file leaves `UU` with `git restore --staged <file>`, which keeps it unstaged.
+   A `git rebase --abort` there ends the run as "no" does.
+3. With a hash kept in 1, run `git stash list --format='%gd %H %gs'`
+   and drop the entry carrying that hash by its exact ref (`git stash drop 'stash@{n}'`).
+4. Run `git status -sb` again, compare its first column with the `git status -sb` before the pull,
+   and tell the user which files lost their staging (a clean reapply or an `--abort` returns staged edits to tracked files unstaged).
+5. A rebase that stopped on a conflict rewrote commits whose new content no scan or review read.
+   Run Step 2's two scans with `git diff @{u}..HEAD` in place of the preview diff (a hit is ruled on as Step 2 says, "no" ending the run),
+   then Step 6's loop with the first round's `<from>` = `@{u}`, overriding Step 6's own first-round base since every replayed commit is new.
+   Once the loop closes, start Sync first again.
+
+Then read the HEAD hash (`git rev-parse HEAD`), draft the exact
 `git push <remote> <hash>:refs/heads/<branch>` line and stop
 for the user's ok, push requested or not.
 `<remote>` and `<branch>` come from `git config branch.<local>.remote` and `git config branch.<local>.merge`
@@ -344,6 +379,7 @@ the push line in its own code block,
 and a bold last line naming the replies ("push" or "ok" pushes; "no" leaves the commits unpushed).
 Run it unchanged via the **Bash tool**; any other push needs a new draft and a new ok,
 since a commit's ok, where one was given, never covers the push.
+A push rejected as non-fast-forward (the upstream moved after the sync) starts Sync first again.
 A push requested later, in a run with nothing to commit, starts here,
 after one Step 6 round over the commits not yet reviewed.
 
