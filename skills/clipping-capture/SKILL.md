@@ -5,7 +5,7 @@ description: Capture a pasted article, post, thread, video or official-guide lin
 
 # Clipping capture
 
-Version: 1.2.0 | Date: 2026-12-13
+Version: 1.2.1 | Date: 2026-12-13
 
 A clipping stores what a source claims and where it came from. **Captured is not adopted**:
 nothing in it changes a rule or workflow until a later evaluation says so.
@@ -33,7 +33,8 @@ nothing in it changes a rule or workflow until a later evaluation says so.
    - A thread or an outbound link you cannot fetch goes under Not retrieved. Fill no gap from memory.
    - **X, Threads and other login-gated social posts**: **login first**.
      Before reading or writing anything, open the link in a browser session that is logged in
-     (several browsers connected → the one the user's instructions name, else ask).
+     (several browsers connected → the one the user's instructions name, else ask;
+     the named one unreachable → no logged-in browser is reachable, so step 2 of this list applies).
      Done = the whole thread and every reply are read, or listed under Not retrieved with how many are missing.
      1. Check the login state: a login wall, or a "Post your reply" input box missing, means logged out.
      2. Logged out, or no logged-in browser reachable → stop: write no file, and no partial read replaces the capture.
