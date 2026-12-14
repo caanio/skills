@@ -5,7 +5,7 @@ description: Capture a pasted article, post, thread, video or official-guide lin
 
 # Clipping capture
 
-Version: 1.3.0 | Date: 2026-12-13
+Version: 1.4.0 | Date: 2026-12-14
 
 A clipping stores what a source claims and where it came from. **Captured is not adopted**:
 nothing in it changes a rule or workflow until a later evaluation says so.
@@ -24,17 +24,18 @@ nothing in it changes a rule or workflow until a later evaluation says so.
    - **Video is the content; the post text is the recommendation.**
      Find the video's original source (official page, channel), then read its transcript or captions.
      Public video page and Docker reachable → [`video-container.md`](video-container.md) first: captions and metadata with no browser.
-     The browser route is the fallback (the container fetch failed, or no Docker).
+     The browser route is the fallback (Part 1 failed, or no Docker), and then part 2 is not offered.
      Captions without the picture → write "captions only, visuals not seen" on the `Video:` line.
      Captions that lean on the screen (code, slides) also take part 2 of [`video-container.md`](video-container.md),
-     its video download waiting for the user's ok; a part 2 that is declined, fails or has no Docker to run on leaves the captions-only line as it is.
-     No captions → Docker reachable: part 2 of [`video-container.md`](video-container.md), its video download waiting for the user's ok;
-     part 2 declined or failed at any step, or no Docker: play the video and capture enlarged frames about every 3 seconds;
+     its video download waiting for the user's ok; a part 2 that is declined or fails, or no Docker, leaves the captions-only line as it is.
+     No captions → Docker reachable and Part 1 completed: part 2 of [`video-container.md`](video-container.md), its video download waiting for the user's ok;
+     part 2 declined or failed at any step, Part 1 failed, or no Docker: play the video and capture enlarged frames about every 3 seconds;
      write a minute-level outline or shot list of what is shown, and say on the `Video:` line whether the audio was heard
      (the lines and the capture method: the table in [`video-container.md`](video-container.md)).
    - A video you cannot read even frame by frame (needs a download, the tool cannot play or fetch it) goes at the top of your reply to the user:
      which clipping, what blocked it, and the ways to read it
-     (the user pastes a transcript; and, only while part 2 has not been tried (the user not yet asked, no step failed) and Docker is reachable,
+     (the user pastes a transcript; and, only while part 2 has not been tried (the user not yet asked, no step failed),
+     Part 1 completed and Docker is reachable,
      you download the video in a container, [`video-container.md`](video-container.md) part 2); the user picks.
      A video download waits for the user's ok; a missing tool runs in a container, never installed on the host.
    - A thread or an outbound link you cannot fetch goes under Not retrieved. Fill no gap from memory.
@@ -64,8 +65,10 @@ nothing in it changes a rule or workflow until a later evaluation says so.
         Basics: see the **Basics** bullet under "Write one file per source" below.
      The ⚠️ above was recorded on X and Threads only; on any other platform, apply the same points whenever its page shows a login wall.
 3. Write one file per source: `<folder>/<capture date YYYY-MM-DD>-<author or site>-<slug>.md`, sections in this order:
-   - **Basics**, one item per line: source URL (tracking parameters removed), author, post date and time, capture date and method,
-     `Video:` (none / yes, read — how / yes, not read — why), `Images:` (count, seen or not; only when present),
+   - **Basics**, one item per line: source URL (tracking parameters removed), author, post date and time,
+     capture date and method (how the page was read; a video that was read adds `; video: <method>`),
+     `Video:` (none / yes, read — how / yes, not read — why; lines and method: the table in [`video-container.md`](video-container.md)),
+     `Images:` (count, seen or not; only when present),
      `Original:` (only for a repost or copy: the original post's URL and author), status `unevaluated`.
      A video's or guide's own origin (page, channel, release date, length) sits in the same section.
      An X, Threads or other login-gated social source adds `Login: yes` and a `Replies:` line
