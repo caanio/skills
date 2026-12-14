@@ -311,13 +311,30 @@ the commit, it would leave no point at which these reviews can run.
 - Each round runs every such review the project uses over `<from>..HEAD`.
   The first round's `<from>` is the Step 0 base, never the upstream (`origin/HEAD`):
   on a long-lived branch `origin/HEAD..HEAD` can hold dozens of earlier commits that belong to other tasks.
-- A finding is a fix when the reviewer marks it a defect or a security issue and you agree;
-  one that needs a preference or tradeoff from the user is a judgment call; style or wording is minor.
+- A finding is a fix when it is a defect or a security issue you agree with in the reviewed range, however the finding is worded;
+  one whose answer is a preference or a tradeoff is a judgment call.
+  A style or wording finding is minor when a reader who follows the text literally (a script that parses it included),
+  under every reading it allows and with or without the proposed edit, runs the same commands in the same place,
+  reaches the same done condition and relies on the same facts and pointers; one that fails this test is not minor.
+  A finding about security, personal data or a fact that has no traceable source and is not marked unconfirmed
+  is never minor, however small the edit.
 - Fixes decided on in a round → make them and commit them as new commits through Steps 1–5
   (one draft and one ok, Step 4's single stop). These commits stay inside this Step 6:
   run the next round with `<from>` = the previous round's HEAD, so it reviews the fix commits alone.
-- At the end of each round, ask the user about its judgment calls: those picked join that round's fixes;
-  the rest go to the project's issue tracker (an online one only after the user oks the exact command). Minor items are listed.
+- At the end of each round, decide its judgment calls yourself, each by your own recommendation,
+  except those in the classes of the next bullet.
+  The round's report lists every call with its choice and a one-clause reason, so the user can reverse one.
+  A call to fix joins that round's fixes; a call not to fix goes to the project's issue tracker
+  when it is still a real problem the change leaves (an online one only after the user oks the exact command). Minor items are listed.
+- Ask the user, naming the class, only when the handling of a finding falls in one of these
+  or at the third-failure stop below; the round waits for the answer and the loop goes on from it:
+  (a) what the user's own rule or policy meant — the finding fits two readings of the user's intent
+  that the text, the conversation and the repo's docs cannot settle, and the fix picks one;
+  or it asks to undo an earlier round's fix (a finding that repairs one is no such call);
+  (b) what a public repo shows — a private repo's name, a license, how much personal data or of the user's own environment it may carry;
+  (c) which model or tool authors or reviews;
+  (d) applying a change to something live (production, a running service) beyond the files the commit holds;
+  (e) a fix that is itself destructive or outward beyond editing the commit's files — data git cannot restore, something sent out.
 - Each ticket a round opens and each item a fix commit closes reach the project's next-steps list
   that same round, inside that round's fix commit; a round with no fix commit puts them in a docs-only commit of its own,
   reviewed as one more round before the push.
@@ -327,8 +344,12 @@ the commit, it would leave no point at which these reviews can run.
   A closed item leaves the list; an opened ticket gets one entry, placed by priority, carrying what it is,
   why it holds that rank, its next concrete action and the path to read first (the ticket's file or link);
   tickets of one feature share one entry.
-- The loop closes on a round with no fix decided on. After round 3's reviews it stops before making their fixes,
-  lists what is still open and asks whether to stop here or keep fixing.
+- The loop closes on a round with no fix decided on and no ask to the user open (a pending ok for an online ticket does not hold it).
+  A round whose findings are all minor lists them and closes, as does a round that only re-raises a finding
+  an earlier round decided not to fix, over text that has not changed since.
+  A finding re-raised after a decision to fix means the fix failed: after the second failure of one finding,
+  change the approach instead of trying another variant; after the third, hold the loop and bring the user
+  what each attempt tried and the assumption in doubt. The loop goes on from the user's answer.
 - A review the change's scope doesn't reach, or one not installed, is skipped with its own Bash call before the push,
   `echo 'review-skip: <review> — <reason>'`, sent again every round:
   a tool call is kept verbatim in the session record, so a later check of that record finds the skip;
