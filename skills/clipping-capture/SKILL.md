@@ -5,7 +5,7 @@ description: Capture a pasted article, post, thread, video or official-guide lin
 
 # Clipping capture
 
-Version: 1.2.1 | Date: 2026-12-13
+Version: 1.3.0 | Date: 2026-12-13
 
 A clipping stores what a source claims and where it came from. **Captured is not adopted**:
 nothing in it changes a rule or workflow until a later evaluation says so.
@@ -23,13 +23,20 @@ nothing in it changes a rule or workflow until a later evaluation says so.
      A repost or copy → find the original post and record it in Basics.
    - **Video is the content; the post text is the recommendation.**
      Find the video's original source (official page, channel), then read its transcript or captions.
+     Public video page and Docker reachable → [`video-container.md`](video-container.md) first: captions and metadata with no browser.
+     The browser route is the fallback (the container fetch failed, or no Docker).
      Captions without the picture → write "captions only, visuals not seen" on the `Video:` line.
-     No captions → play the video and capture enlarged frames about every 3 seconds; write a minute-level outline or shot list of what is shown,
-     and say on the `Video:` line whether the audio was heard.
+     Captions that lean on the screen (code, slides) also take part 2 of [`video-container.md`](video-container.md),
+     its video download waiting for the user's ok; a part 2 that is declined, fails or has no Docker to run on leaves the captions-only line as it is.
+     No captions → Docker reachable: part 2 of [`video-container.md`](video-container.md), its video download waiting for the user's ok;
+     part 2 declined or failed at any step, or no Docker: play the video and capture enlarged frames about every 3 seconds;
+     write a minute-level outline or shot list of what is shown, and say on the `Video:` line whether the audio was heard
+     (the lines and the capture method: the table in [`video-container.md`](video-container.md)).
    - A video you cannot read even frame by frame (needs a download, the tool cannot play or fetch it) goes at the top of your reply to the user:
      which clipping, what blocked it, and the ways to read it
-     (the user pastes a transcript, you download the video, a tool is run in a container); the user picks.
-     A download or an install waits for the user's ok.
+     (the user pastes a transcript; and, only while part 2 has not been tried (the user not yet asked, no step failed) and Docker is reachable,
+     you download the video in a container, [`video-container.md`](video-container.md) part 2); the user picks.
+     A video download waits for the user's ok; a missing tool runs in a container, never installed on the host.
    - A thread or an outbound link you cannot fetch goes under Not retrieved. Fill no gap from memory.
    - **X, Threads and other login-gated social posts**: **login first**.
      Before reading or writing anything, open the link in a browser session that is logged in
