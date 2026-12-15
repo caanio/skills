@@ -1,0 +1,315 @@
+#!/bin/bash
+# test-scan.sh 1.0.0 — tests for scan.sh; needs bash, grep and the POSIX tools scan.sh itself uses.
+# Usage: bash test-scan.sh    (exit 0 = every case passed)
+# Every sample that should hit is assembled at run time from pieces, so this file scanned by
+# scan.sh holds no line that reads as a credential.
+
+HERE=$(cd "$(dirname "$0")" && pwd) || exit 2
+S="$HERE/scan.sh"
+[ -f "$S" ] || { echo "FAIL: scan.sh not found next to test-scan.sh"; exit 2; }
+W=$(mktemp -d "${TMPDIR:-/tmp}/test-scan.XXXXXX") || exit 2
+trap 'rm -rf "$W"' EXIT
+
+npass=0
+nfail=0
+ok() { npass=$((npass + 1)); echo "[OK] $1"; }
+bad() { nfail=$((nfail + 1)); echo "[FAIL] $1"; }
+rep() { REP=''; _k=$2; while [ "$_k" -gt 0 ]; do REP="$REP$1"; _k=$((_k - 1)); done; }
+
+# one_line <tier A|C|B|none> <reason> <label> <line>: scan the line with --text and check tier and reason
+one_line() {
+  printf '%s\n' "$4" > "$W/one"
+  out=$(bash "$S" --text --file "$W/one")
+  rc=$?
+  last=$(printf '%s\n' "$out" | tail -1)
+  first=$(printf '%s\n' "$out" | head -1)
+  case $1 in
+    A) want=20 ;;
+    C) want=10 ;;
+    *) want=0 ;;
+  esac
+  if [ "$rc" -ne "$want" ]; then bad "$3: exit $rc, want $want ($first)"; return; fi
+  case $1 in
+    A|C)
+      case $first in
+        "$1	$2	"*) ok "$3" ;;
+        *) bad "$3: got '$first', want $1/$2" ;;
+      esac ;;
+    B)
+      if [ "$last" = "summary: A=0 C=0 B=1" ]; then ok "$3"; else bad "$3: got '$last', want B=1"; fi ;;
+    none)
+      if [ "$last" = "summary: A=0 C=0 B=0" ]; then ok "$3"; else bad "$3: got '$last', want no candidate"; fi ;;
+  esac
+}
+
+# ---- A: always ask ----
+rep a 24
+g1='gh'
+one_line A token "GitHub classic token" "x = ${g1}p_${REP}"
+rep 7 8
+a1='AK'
+one_line A token "AWS key id" "id ${a1}IA${REP}QRSTUVWX"
+h1='Authorization: Ba'
+h2='sic dXNlcjpwYXNz'
+one_line A token "HTTP basic header, capital B" "${h1}${h2}MTIz"
+b1='bas'
+one_line A token "basic value ending in =" "${b1}ic abcdefgh="
+one_line A token "basic value with digits" "${b1}ic ab12cd34"
+one_line B cleared "basic, then a capitalised word" "Basic Authentication is enabled"
+rep b 12
+e1='ey'
+one_line A token "JWT after a bearer word" "Bearer ${e1}J${REP}.x"
+rep c 24
+g2='GH'
+one_line A token "token prefix in capitals" "${g2}P_${REP}"
+u1='https:'
+one_line A urlcred "credentials in a URL" "${u1}//user:pw@host/x"
+rep A 20
+k1='ssh-'
+one_line A keymat "SSH public key" "${k1}rsa ${REP}"
+m1='MD'
+one_line A keymat "MD5 host key, capital hex" "${m1}5:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89"
+o1='was'
+one_line A origin "origin note, English" "the value ${o1} real"
+o2='真'
+one_line A origin "origin note, Chinese" "${o2}實座標已替換"
+o3='Real'
+one_line A origin "origin note, capital R" "${o3} value replaced"
+pm='-----BEG'
+one_line A keymat "PEM private key header" "${pm}IN OPENSSH PRIVATE KEY-----"
+rep 7 16
+a2='AS'
+one_line A token "AWS temporary key id" "id ${a2}IA${REP}"
+rep q 20
+gl='glp'
+one_line A token "GitLab token" "${gl}at-${REP}"
+lv='_live_'
+one_line A token "live payment key" "STRIPE_KEY=sk${lv}${REP}"
+rep x 420
+rep2=$REP
+rep 7 16
+one_line A token "credential past column 400" "${rep2} ${a1}IA${REP}"
+
+# ---- C: judge ----
+pw='db_password'
+one_line C kw-value "keyword and value past column 400" "{\"a\":\"${rep2}\",\"${pw}\":\"Zq81mm\"}"
+# The judge rules on the printed row alone, so a hit past column 400 must reach it.
+case $first in
+  *Zq81mm*) ok "C row past column 400 prints the value" ;;
+  *) bad "C row past column 400 prints the value: row cut before the hit" ;;
+esac
+skp='s''k-'
+one_line B cleared "unanchored old-filter token form is a candidate" "x = a${skp}abcdefghijklmnopqrstu"
+hw='real wo'
+one_line C pii-word "home word past column 400" "{\"a\":\"${rep2}\",\"n\":\"${hw}rk address\"}"
+one_line C pii-word "workplace wording" "the ${hw}rk address is here"
+one_line B cleared "real work in prose" "the ${hw}rk is in the parser"
+sp='PASSWORD'
+one_line C kw-value "SQL password call" "SET ${sp} FOR 'u'@'%' = ${sp}('Zq81mm&x');"
+one_line C kw-value "SQL identified by" "CREATE USER 'u'@'%' IDENTIFIED BY 'dummyPw1';"
+one_line C kw-value "SQL identified with plugin by" "ALTER USER 'u' IDENTIFIED WITH mysql_native_password BY 'dummyPw1';"
+p1='pass'
+one_line C passassign "pass assignment" "${p1}=hunter2"
+d1='25.'
+d2='121.'
+one_line C decimal "coordinate pair" "${d1}033120, ${d2}564400"
+w1='住'
+one_line C pii-word "home word" "${w1}家地址"
+w2='real'
+one_line C pii-word "real plus home" "${w2} home here"
+v1='api_key'
+one_line C kw-value "keyword = literal" "${v1} = \"zq81\""
+v2='PASS'
+one_line C kw-value "env array assignment" "\$_ENV['DB_${v2}WORD'] = 'x9y8'"
+one_line C kw-value "define with a literal" "define('DB_${v2}WORD', 'x9y8')"
+v3='password'
+one_line C kw-value "yaml colon value" "${v3}: x9y8"
+v4='api_key'
+one_line C kw-value "python literal" "${v4} = \"x9y8\""
+v5='token'
+one_line C kw-value "keyword, space, mixed value" "${v5} ab12cd34ef"
+v6='--to'
+one_line C kw-value "command-line flag" "run ${v6}ken=abc"
+v7='Bearer'
+one_line C kw-value "bearer with a mixed value" "${v7} abcdefgh1"
+rep b 23
+v8='token'
+one_line C kw-opaque "keyword and an opaque run" "${v8} is set in the ${REP}9"
+rep b 22
+one_line B cleared "opaque run one short of 24" "${v8} is set in the ${REP}9"
+rep b 30
+one_line B cleared "long run of letters only" "${v8} is set in the ${REP}"
+v9='password'
+one_line C kw-value "quoted value opening with \$" "${v9} = \"\$Up3rS3cret!\""
+one_line C kw-value "value opening with {" "${v9}: {noop}Hunter2xyz"
+one_line C kw-value "full-width colon" "${v9}：Hunter2xyz9"
+one_line C kw-value "keyword, two words, value" "the ${v9} is Tr0ub4dor&3"
+
+# ---- B: cleared by rule ----
+one_line B cleared "token in prose" "rotate the token weekly"
+one_line B cleared "secret in prose" "keep the secret out of logs"
+t3='$tok'
+one_line B cleared "variable assignment" "${t3}en = \$this->get();"
+t4='pass'
+one_line B cleared "placeholder literal" "${t4}word = \"<redacted>\""
+one_line B cleared "Chinese real-sample prose" "用真實樣本量測"
+one_line B cleared "real worktree" "a real worktree run"
+one_line B cleared "auth scheme then a plain word" "use basic authentication here"
+one_line B cleared "bearer then plain words" "Bearer tokens are passed along"
+one_line none cleared "no candidate at all" "hello world"
+
+# ---- modes and options ----
+rep a 24
+t1='gh'
+{
+  echo "diff --git a/x.txt b/x.txt"
+  echo "--- a/x.txt"
+  echo "+++ b/x.txt"
+  echo "@@ -1,2 +1,2 @@"
+  echo "-old ${t1}p_${REP}"
+  echo "+new ${t1}o_${REP}"
+  echo " context ${t1}u_${REP}"
+} > "$W/d1"
+out=$(bash "$S" --file "$W/d1")
+rc=$?
+case $out in
+  "A	token	x.txt	new "*"summary: A=1 C=0 B=0") [ "$rc" -eq 20 ] && ok "diff mode: added line only, file name kept" || bad "diff mode exit $rc" ;;
+  *) bad "diff mode: got '$out'" ;;
+esac
+
+out=$(bash "$S" < "$W/d1")
+rc=$?
+[ "$rc" -eq 20 ] && ok "diff mode from stdin" || bad "diff mode from stdin: exit $rc"
+
+{
+  echo "diff --git \"a/x y.txt\" \"b/x y.txt\""
+  echo "+++ \"b/x y.txt\""
+  echo "@@ -0,0 +1 @@"
+  echo "+new ${t1}o_${REP}"
+} > "$W/d2"
+out=$(bash "$S" --file "$W/d2")
+case $out in
+  "A	token	x y.txt	new "*) ok "diff mode: quoted file name unquoted" ;;
+  *) bad "quoted file name: got '$out'" ;;
+esac
+
+printf 'plain line one\nplain line two\n' > "$W/plain"
+bash "$S" --file "$W/plain" > /dev/null 2>&1
+rc=$?
+[ "$rc" -eq 2 ] && ok "diff mode on non-diff input fails" || bad "diff mode on non-diff input: exit $rc"
+
+bash "$S" < /dev/null > /dev/null 2>&1
+rc=$?
+[ "$rc" -eq 2 ] && ok "diff mode on empty input fails" || bad "diff mode on empty input: exit $rc"
+
+{
+  echo "diff --git a/x.txt b/x.txt"
+  printf '\033[1m+++ b/x.txt\033[m\n'
+  printf '\033[36m@@ -0,0 +1 @@\033[m\n'
+  printf '\033[32m+%sp_%s\033[m\n' "$t1" "$REP"
+} > "$W/color"
+bash "$S" --file "$W/color" > /dev/null 2>&1
+rc=$?
+[ "$rc" -eq 2 ] && ok "coloured diff fails" || bad "coloured diff: exit $rc"
+
+cp "$W/d1" "$W/same"
+bash "$S" --file "$W/same" --cleared-out "$W/same" > /dev/null 2>&1
+rc=$?
+[ "$rc" -eq 2 ] && ok "--cleared-out naming the input fails" || bad "--cleared-out naming the input: exit $rc"
+
+rep a 24
+printf 'caf\351 %sp_%s\n' "$t1" "$REP" > "$W/latin1"
+bash "$S" --text --file "$W/latin1" > /dev/null 2>&1
+rc=$?
+[ "$rc" -eq 20 ] && ok "invalid UTF-8 before a credential" || bad "invalid UTF-8 before a credential: exit $rc"
+
+printf '%s = "zq81abc"\n' "$v1" > "$W/mix0"
+GREP_OPTIONS=--color=always GREP_COLOR='1;32' bash "$S" --text --file "$W/mix0" > "$W/gopt" 2>&1
+rc=$?
+case $(tail -1 "$W/gopt") in
+  "summary: A=0 C=1 B=0") ok "GREP_OPTIONS from the caller is ignored" ;;
+  *) bad "GREP_OPTIONS: exit $rc, $(tail -1 "$W/gopt")" ;;
+esac
+
+rep a 24
+printf 'first\nlast %sp_%s' "$t1" "$REP" > "$W/nonl"
+bash "$S" --text --file "$W/nonl" > /dev/null
+rc=$?
+[ "$rc" -eq 20 ] && ok "last line without newline is scanned" || bad "last line without newline: exit $rc"
+
+printf 'rotate the token weekly\n' > "$W/b1"
+bash "$S" --text --file "$W/b1" --cleared-out "$W/cleared" > /dev/null
+rc=$?
+if [ "$rc" -eq 0 ] && [ "$(cat "$W/cleared")" = "-	rotate the token weekly" ]; then ok "--cleared-out writes B lines"; else bad "--cleared-out: exit $rc, file '$(cat "$W/cleared" 2>/dev/null)'"; fi
+
+out=$(bash "$S" --text < /dev/null)
+rc=$?
+[ "$rc" -eq 0 ] && [ "$out" = "summary: A=0 C=0 B=0" ] && ok "empty input" || bad "empty input: exit $rc '$out'"
+
+bash "$S" --text --file "$W/does-not-exist" > /dev/null 2>&1
+rc=$?
+[ "$rc" -eq 2 ] && ok "missing --file fails" || bad "missing --file: exit $rc"
+
+bash "$S" --bogus > /dev/null 2>&1
+rc=$?
+[ "$rc" -eq 2 ] && ok "unknown argument fails" || bad "unknown argument: exit $rc"
+
+# ---- fail closed: a broken grep or locale never reads as clean ----
+REALGREP=$(command -v grep)
+mkdir -p "$W/bin"
+cat > "$W/bin/grep" <<'EOF_FAKE'
+#!/bin/bash
+c=$(cat "$FAKE_CNT" 2>/dev/null)
+c=$((${c:-0} + 1))
+echo "$c" > "$FAKE_CNT"
+if [ -n "$FAKE_FAILAT" ] && [ "$c" -ge "$FAKE_FAILAT" ]; then exit 2; fi
+exec "$FAKE_REAL" "$@"
+EOF_FAKE
+chmod +x "$W/bin/grep"
+export FAKE_REAL="$REALGREP"
+export FAKE_CNT="$W/cnt"
+
+rep a 24
+{
+  echo "${t1}p_${REP}"
+  echo "${p1}=hunter2"
+  echo "rotate the token weekly"
+  echo "hello"
+} > "$W/mix"
+rm -f "$FAKE_CNT"
+PATH="$W/bin:$PATH" FAKE_FAILAT='' bash "$S" --text --file "$W/mix" > /dev/null 2>&1
+total=$(cat "$FAKE_CNT")
+allfail=1
+k=1
+while [ "$k" -le "$total" ]; do
+  rm -f "$FAKE_CNT"
+  PATH="$W/bin:$PATH" FAKE_FAILAT="$k" bash "$S" --text --file "$W/mix" > /dev/null 2>&1
+  rc=$?
+  if [ "$rc" -ne 2 ]; then allfail=0; bad "grep failing from call $k: exit $rc"; fi
+  k=$((k + 1))
+done
+if [ "${total:-0}" -le 10 ]; then
+  bad "grep fault injection did not run (total=${total:-none})"
+elif [ "$allfail" -eq 1 ]; then
+  ok "grep failing at any of its $total calls exits 2"
+fi
+
+mkdir -p "$W/bin2"
+printf '#!/bin/bash\necho POSIX\n' > "$W/bin2/locale"
+chmod +x "$W/bin2/locale"
+PATH="$W/bin2:$PATH" bash "$S" --text < /dev/null > /dev/null 2>&1
+rc=$?
+[ "$rc" -eq 2 ] && ok "no UTF-8 locale fails" || bad "no UTF-8 locale: exit $rc"
+
+# ---- the scanner and this file hold no A line ----
+for f in "$S" "$HERE/test-scan.sh"; do
+  out=$(bash "$S" --text --file "$f")
+  rc=$?
+  case $out in
+    *"summary: A=0 "*) ok "self-scan of $(basename "$f"): no A" ;;
+    *) bad "self-scan of $(basename "$f"): exit $rc" ;;
+  esac
+done
+
+echo "passed $npass, failed $nfail"
+[ "$nfail" -eq 0 ]

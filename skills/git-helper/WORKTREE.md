@@ -6,7 +6,7 @@ A refusal at Step 5 comes after the block was cleared to run, and its earlier co
 stop there, say which commands ran, and start again at Step 1 on the manual path in this form,
 as `SKILL.md` Step 5 does after a `write-tree` mismatch. Step 1 then shows the real index as those commands left it,
 and the new block runs only on its own new ok.
-Every rule in `SKILL.md` still binds: the preview index, both scans, the binary check,
+Every rule in `SKILL.md` still binds: the preview index, the diff and message scans, the judge, the binary check,
 the `write-tree` comparison and the one ok. Only the spelling changes, so the checks stay equivalent.
 
 ## What gets refused
@@ -27,7 +27,8 @@ cannot be read from the command text alone. Refusals hit in recorded sessions, w
 
 Accepted: one git command per call with literal absolute paths, `GIT_INDEX_FILE` outside `.git` included;
 `git commit -m "$(cat <<'EOF' … EOF)"`, its message mentioning git included; a quoted heredoc writing a file;
-a pipe of non-git commands over files whose path and pattern hold no `git`.
+a pipe of non-git commands over files whose path and pattern hold no `git`;
+`bash <skill dir>/scan.sh … ; echo "exit: $?"`, its path holding `git`, with no pipe.
 
 ## The forms
 
@@ -43,6 +44,10 @@ The `XXXXXX` lets GNU `mktemp` accept the template [unconfirmed: not run on Linu
 BSD `mktemp` keeps the X's and appends its own suffix, which works the same.
 `<tmp>/paths` and `<tmp>/unstage` replace Core Rule 1's `--git-path` locations,
 and `-C <top>` replaces `-C "$(git rev-parse --show-toplevel)"`.
+When `<top>` itself holds the letters `git` (a worktree named `git-helper-…`), every git command carrying `-C <top>`
+is refused as naming git twice: leave `-C <top>` out of every form below and run it from `<top>`.
+Check first that `pwd` prints `<top>`; a session elsewhere runs `cd <top>` as its own call before these forms,
+since the path files' entries resolve from the working directory.
 Delete `<tmp>` (`rm -r <tmp>`) once the run ends.
 
 **Step 0.** Plain `git fetch`, with the tool call's own timeout (about 20 s) in place of `ConnectTimeout`;
@@ -57,27 +62,33 @@ GIT_HELPER_END
 GIT_INDEX_FILE=<tmp>/preview.index git read-tree HEAD   # no commits yet: git read-tree --empty
 GIT_INDEX_FILE=<tmp>/preview.index git -C <top> --literal-pathspecs add --pathspec-from-file=<tmp>/paths
 GIT_INDEX_FILE=<tmp>/preview.index git diff --cached --numstat --output=<tmp>/numstat
-GIT_INDEX_FILE=<tmp>/preview.index git diff --cached --output=<tmp>/preview.diff
+GIT_INDEX_FILE=<tmp>/preview.index git -c core.quotepath=false diff --cached --no-color --no-ext-diff --no-textconv --src-prefix=a/ --dst-prefix=b/ --output=<tmp>/preview.diff
 GIT_INDEX_FILE=<tmp>/preview.index git write-tree
 ```
 
 Show `<tmp>/numstat` for the binary check, and keep the tree hash for Step 5.
 A git call that exits non-zero is a failed preview, as a `fatal:` line is in `SKILL.md`.
 
-**Step 2 scans.** Each scan reads `<tmp>/preview.diff`, so its pipeline holds no git.
-Each keeps its status echo. Clean means the `git diff --cached --output=…` call exited 0,
-the pipeline printed nothing, the last `grep` exited 1, and every earlier `grep` exited 0 or 1;
-any other status, or a blank one, is a failed scan. 2a spells `github_pat_` as `[g]ithub_pat_`:
+**Step 2 scan.** One call over the diff file the preview wrote; `<skill dir>` is the literal base directory shown when the skill loaded:
 
 ```bash
-grep -E '^\+' <tmp>/preview.diff | grep -vE '^\+\+\+' | grep -iE -e "password|secret|api.?key|token|private.?key|access.?key|bearer|basic [A-Za-z0-9+/=]{8,}|://[^/ :@]+:[^/ @]+@|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|[g]ithub_pat_|sk-[A-Za-z0-9_-]{16,}|xox[abpr]-|AIza[0-9A-Za-z_-]{30,}|eyJ[A-Za-z0-9_-]{10,}\.|[0-9]{8,10}:AA[A-Za-z0-9_-]{30,}" -e '(^|[^[:alpha:]])(pass|passwd|pwd)[^[:alnum:]=]{0,2}=[[:space:]]*[^[:space:]$<{(]'; echo "status: $pipestatus"
-grep -E '^\+' <tmp>/preview.diff | grep -vE '^\+\+\+|grep -iE' | grep -iE '\b[0-9]{1,3}\.[0-9]{4,}\b|real (home|work|address|coordinate|name)|fictional|真實|虛構|住家|家附近|ssh-(ed25519|rsa|dss)[[:space:]]+AAAA|ecdsa-sha2-nistp|MD5:([0-9a-f]{2}:){15}'; echo "status: $pipestatus"
+bash <skill dir>/scan.sh --file <tmp>/preview.diff --cleared-out <tmp>/cleared; echo "exit: $?"
 ```
 
-(`$pipestatus` is zsh; bash uses `${PIPESTATUS[*]}`.)
+Clean, the judge and the display follow `SKILL.md` Step 2; the `git diff --cached --output=…` call must also have exited 0.
+
+**Step 4 message scan.** Two calls, as in `SKILL.md` Step 4:
+
+```bash
+cat > <tmp>/message <<'GIT_HELPER_END'
+<the message, trailers included>
+GIT_HELPER_END
+bash <skill dir>/scan.sh --text --file <tmp>/message; echo "exit: $?"
+```
 
 **Step 4.** Read the draft's diff from `<tmp>/preview.diff`. The block keeps its order and content,
-with `<tmp>/unstage` and `<tmp>/paths` as the path files and `-C <top>` in both pathspec commands:
+with `<tmp>/unstage` and `<tmp>/paths` as the path files and `-C <top>` in both pathspec commands
+(left out, with every other `-C <top>` below, when `<top>` holds `git`):
 
 ```bash
 cat > <tmp>/unstage <<'GIT_HELPER_END'
