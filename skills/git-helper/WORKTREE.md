@@ -5,9 +5,9 @@ or once a harness refuses a git-helper command for its form.
 A refusal at Step 5 comes after the block was cleared to run, and its earlier commands may already have changed the real index:
 stop there, say which commands ran, and start again at Step 1 on the manual path in this form,
 as `SKILL.md` Step 5 does after a `write-tree` mismatch. Step 1 then shows the real index as those commands left it,
-and the new block runs only on its own new ok.
+and the new block runs only on its own new go-ahead.
 Every rule in `SKILL.md` still binds: the preview index, the diff and message scans, the judge, the binary check,
-the `write-tree` comparison and the one ok. Only the spelling changes, so the checks stay equivalent.
+the `write-tree` comparison and the one go-ahead. Only the spelling changes, so the checks stay equivalent.
 
 ## What gets refused
 

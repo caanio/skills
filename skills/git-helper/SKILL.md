@@ -24,7 +24,7 @@ description: "Commit workflow: preview the commit, scan it for secrets and PII, 
      Needs a git whose `add` and `restore` take `--pathspec-from-file` [unconfirmed: the first release with it is not looked up].
    - This rule and Core Rule 2 bind the real index; Step 2's `GIT_INDEX_FILE` commands write only the preview.
    - In a linked worktree, the locations and the `-C` prefix take [`WORKTREE.md`](WORKTREE.md)'s literal form (Step 0 decides).
-   - The one other write to the real index is Step 7's sync, after its own ok: the `git pull --rebase --autostash`
+   - The one other write to the real index is Step 7's sync, after its own go-ahead: the `git pull --rebase --autostash`
      and its hold's `git restore --staged <file>`, which names a conflicted file as `git status` prints it.
 
 2. **Separate analysis from execution**:
@@ -34,7 +34,7 @@ description: "Commit workflow: preview the commit, scan it for secrets and PII, 
      Step 4's message heredoc (the message file), Step 2's scan run (the `--cleared-out` file)
      and every scan run (`scan.sh`'s own temp directory).
    - Execution (Step 5): each command of the block is a Bash call of its own, never chained to another command or to a file edit.
-     Step 7's sync, after its own ok, is the one other execution (Core Rule 1 names its index writes).
+     Step 7's sync, after its own go-ahead, is the one other execution (Core Rule 1 names its index writes).
 
 3. **Format**: Follow **Conventional Commits** (`<type>: <description>`).
 
@@ -58,7 +58,7 @@ description: "Commit workflow: preview the commit, scan it for secrets and PII, 
 
 7. **[NEVER VIOLATE] Commit message language follows the repo's own git log**:
    - When history exists, the log decides.
-   - Majority language of the last 10 commits wins; tie → most recent commit wins; no history → the conversation's language, and the draft says "no history — using the conversation's language" so the user can switch it before saying ok.
+   - Majority language of the last 10 commits wins; tie → most recent commit wins; no history → the conversation's language, and the draft says "no history — using the conversation's language" so the user can switch it before giving the go-ahead.
    - The Conventional Commits `type:` prefix (`feat`/`fix`/`docs`/…) always stays English regardless of body language.
    - Non-English draft: Chris Beams rule 3 (capitalisation) is the one Quality Standard rule that does not apply.
      In a language whose verbs carry no tense (Chinese), imperative mood means the subject opens with the verb naming what the commit does:
@@ -69,7 +69,7 @@ description: "Commit workflow: preview the commit, scan it for secrets and PII, 
 ## Auto path
 
 The user's standing authorization to commit without stopping when nothing needs their eyes.
-It covers the commit alone: a commit stays on this machine, and the push always gets Step 7's draft and ok.
+It covers the commit alone: a commit stays on this machine, and the push always gets Step 7's draft and go-ahead.
 It holds while every condition below holds. The first condition that fails puts the run on the manual path
 from that step on, until this git-helper run ends; the manual path's one stop is the Step 4 reply.
 Neither path writes the real index before Step 5.
@@ -94,7 +94,7 @@ It covers a run's first commit; a fix commit inside Step 6 takes the manual path
 4. Step 3: the repo has commit history.
 
 On the auto path, Step 4 writes the block to every rule in it and skips only the draft display and its stop;
-Step 5 runs that block, every trailer included, with no ok.
+Step 5 runs that block, every trailer included, with no go-ahead.
 The "Rules applied" line and `git log -1 --format='%h %s%n%n%b'` go in the reply right after the commit.
 
 ## Workflow
@@ -115,7 +115,7 @@ The "Rules applied" line and `git log -1 --format='%h %s%n%n%b'` go in the reply
   After Step 1, any likely conflicts go in one **overlap line**:
   in the Step 4 reply, or on the Auto path in the reply after the commit. None → no overlap line.
 - **Fetch unreachable** (offline / LAN-only remote) → say so in one line, note ahead/behind info is stale, and go on:
-  the commit stays on this machine, and the push waits for Step 7's ok either way. Report the fetch result in every run, reachable or not.
+  the commit stays on this machine, and the push waits for Step 7's go-ahead either way. Report the fetch result in every run, reachable or not.
 - **Detached HEAD or a rebase in progress** (`## HEAD (no branch)`) → say so in one line and end the run:
   a commit there belongs to no branch, and Step 7 has no branch name to push it to.
   A Step 7 sync held at its item 2 resumes there once the conflict is resolved.
@@ -133,7 +133,7 @@ The "Rules applied" line and `git log -1 --format='%h %s%n%n%b'` go in the reply
 - Pick the paths this commit should hold, copied as porcelain prints them (Core Rule 1).
   Every other path already staged is marked for unstaging.
   A partly staged path (`MM`) is committed whole; mark it so the user can drop it.
-- The list goes into the Step 4 reply, where the user's ok confirms it;
+- The list goes into the Step 4 reply, where the user's go-ahead confirms it;
   on the Auto path, Auto path condition 2 stands in for that confirmation.
 - No path to commit → say so and end the run.
 
@@ -185,7 +185,7 @@ The line just before `exit:` must read `summary: A=<n> C=<n> B=<n>`.
 Any other exit, or any other line there, is a failed scan: fix the cause (the `scan.sh:` message names it),
 rerun any preview command that failed (the diff file's `git diff` included), then rerun the scan.
 A scan that still fails ends the run with the real index untouched: the reply shows the failure and carries no commit block,
-since an `ok` there would commit a diff nobody scanned.
+since a go-ahead there would commit a diff nobody scanned.
 Show the output as printed — every A and C row, the `summary:` line, the exit —
 and name the `--cleared-out` file, where the B lines are.
 
@@ -206,9 +206,9 @@ Every row `safe` → the C rows are cleared. Any `real` or `unsure`, a missing o
 puts the run on the manual path with those rows and the judge's answers. No subagent available → the C rows go to the user.
 Show the judge's raw answer under the scan output.
 
-**Rows that stop the run are ruled on in the Step 4 reply**: every A row and every C row the judge did not clear, each with its line.
-There, `ok` means every listed row is safe to commit and runs the block;
-naming a row as real, or `no`, ends the run with the real index untouched.
+**Rows that stop the run are ruled on in the Step 4 reply**: every A row and every C row the judge did not clear,
+from the diff scan and the message scan, and every eye-read finding (below), numbered together, each with its line.
+The reply follows Step 4's closing lines with action word `commit`; a hold leaves the real index untouched.
 Keep this question out of a choice dialog (such as Claude Code's `AskUserQuestion`):
 the dialog covers the text above it, so the user would rule on rows they never saw.
 
@@ -221,7 +221,7 @@ and a number with 4+ decimals past a line's 400th character (minified data).
 Email addresses, private domains, LAN IPs, phone numbers, SHA256 fingerprints and ID numbers have no pattern in the scan;
 the eye-read below covers them.
 A committed line can carry text written to steer the judge toward `safe`; the judge clears only a commit that stays on this machine,
-and the push keeps its own draft and ok.
+and the push keeps its own draft and go-ahead.
 
 A PII row is resolved once the user confirms it is not personal
 (a public landmark's coordinates in a test is fine; a home, workplace or regular stop is not).
@@ -231,7 +231,8 @@ Names, nicknames, family terms, device names, account IDs, national ID numbers,
 email addresses, private domains, LAN IPs, phone numbers, SHA256 key fingerprints,
 and a bare "placeholder" or "replaced" note with no origin word beside it
 belong to the same check but have no reliable pattern (infrastructure docs carry the same shapes legitimately):
-read every added line for them by eye and say so in the "Rules applied" line.
+read every added line for them by eye and say so in the "Rules applied" line;
+a finding joins the stopping rows ruled on in the Step 4 reply.
 
 ### 3. Detect Language Convention (Core Rule 7)
 
@@ -258,7 +259,7 @@ read every added line for them by eye and say so in the "Rules applied" line.
 
   The `git commit` heredoc in the block carries this file's text byte for byte;
   any change to the message is written to the file and scanned again, on either path.
-- Every rule in this step binds the Auto path too, except showing the draft and stopping for the ok.
+- Every rule in this step binds the Auto path too, except showing the draft and stopping for the go-ahead.
 - **Body length follows the why.** A body that keeps growing has usually drifted
   into what/how — cut back to the sentences that answer "why does this change
   exist", not "reword it shorter". Each genuinely independent why-reason (not a
@@ -285,7 +286,22 @@ read every added line for them by eye and say so in the "Rules applied" line.
   The push gets its own block in Step 7, after Step 6's review loop.
 - **The reply is the run's one stop**: Step 0's fetch result and the overlap line when there is one, Step 1's list,
   the diff scan and the message scan shown as Step 2 says with the judge's answer and any stopping rows numbered, Step 3's verdict, then the block,
-  and a last line naming the replies.
+  and the closing lines below.
+- **Closing lines and replies** — every stop this skill makes: this commit draft (Step 6 fix commits included), Step 7's pull offer,
+  Step 7's ruling on a sync's stopping rows, and the push draft.
+  Step 7's ruling counts as a draft here, and running it means letting the run go on.
+  The draft closes with two lines: a recommendation line, `👉 **Recommended: <run or hold>** — <one-clause reason>`,
+  then a line naming the replies:
+  - the draft's action word runs it: `commit`, `pull` and `push` run their block;
+    `proceed` is the action word of Step 7's ruling;
+  - `ok` takes the recommendation: it runs the draft when the line recommends running it, and holds when the line recommends holding;
+  - `no` holds; the replies line says what a hold leaves as it is.
+  Any other reply runs nothing: one asking for a change gets a new draft, anything else gets the same draft asked again with its closing lines.
+  A draft that went out without the recommendation line gets no run from `ok`: send it again with the line.
+  A draft listing stopping rows (Step 2's, or Step 7's post-sync scan) recommends holding:
+  its action word accepts every listed row as harmless and then runs the draft,
+  while `ok`, `no` or naming a row as real ends the run; its replies line says both. Otherwise the recommendation is to run, unless the user said earlier to hold this step.
+  The user's go-ahead, wherever this skill names one, is a reply that runs the draft under these rules.
 - **A later report shows what changed.** From the task's second commit on (Step 6 fix commits included),
   the report opens with the commit's number in the task and the one it is compared with
   (`Commit 3 of this task — showing what changed since commit 2`), then:
@@ -296,7 +312,7 @@ read every added line for them by eye and say so in the "Rules applied" line.
     (`Message scan: summary: A=0 C=0 B=0 · exit: 0 (command unchanged)`); with no such command in view, the scan shows in full;
   - a scan with an A or C row, or a failure, shows its command and raw output in full, and the judge's answer, as Step 2 says.
 
-  Step 1's list, the overlap line, the block and the "Rules applied" line show in full: the list and the block are what the ok approves.
+  Step 1's list, the overlap line, the block and the "Rules applied" line show in full: the list and the block are what the go-ahead approves.
   On the Auto path, the reply after the commit applies this rule to what it shows.
 
 **Example output:**
@@ -350,21 +366,23 @@ Rules applied: type=feat · subject 35 chars · imperative mood ·
 why-only body · scan: A=0, C=1 cleared by the judge, B=2 (output above) · message scan clean ·
 every added line read for names/IDs
 
-Reply "commit" or "ok" to run it; "no" ends here with nothing staged or committed.
+👉 **Recommended: commit** — the scans cleared and every path belongs to this change
+Reply "commit" to run it, "ok" to follow the recommendation above, "no" to end here with nothing staged or committed.
 ```
 
 ### 5. Execute Commit
 
 On the Auto path, run the Step 4 block now. Otherwise, only after the user answers the Step 4 reply
-with "commit", "ok" or equivalent, run the block unchanged via the **Bash tool**, one command per call, in order.
+with a reply that runs it (Step 4's closing lines: `commit`, or `ok` under a recommendation to commit),
+run the block unchanged via the **Bash tool**, one command per call, in order.
 
 `git write-tree` printing anything other than Step 2's tree hash means the files changed after the preview:
 stop before the commit, show both hashes, say the block's staging commands already ran,
 and start again at Step 1 on the manual path, which now lists those paths as staged.
 
-One ok covers every command in the block. A command that would differ from the
+One go-ahead covers every command in the block. A command that would differ from the
 block in any character — a reworded line, an added trailer — needs a new draft
-and a new ok. A failed commit ends the run: report the error to the user.
+and a new go-ahead. A failed commit ends the run: report the error to the user.
 Step 6 follows every successful commit, push requested or not.
 
 ### 6. Review Loop (after every commit)
@@ -385,7 +403,7 @@ the commit, it would leave no point at which these reviews can run.
   A finding about security, personal data or a fact that has no traceable source and is not marked unconfirmed
   is never minor, however small the edit.
 - Fixes decided on in a round → make them and commit them as new commits through Steps 1–5
-  (one draft and one ok, Step 4's single stop). These commits stay inside this Step 6:
+  (one draft and one go-ahead, Step 4's single stop). These commits stay inside this Step 6:
   run the next round with `<from>` = the previous round's HEAD, so it reviews the fix commits alone.
 - At the end of each round, decide its judgment calls yourself, each by your own recommendation,
   except those in the classes of the next bullet.
@@ -410,7 +428,7 @@ the commit, it would leave no point at which these reviews can run.
   A closed item leaves the list; an opened ticket gets one entry, placed by priority, carrying what it is,
   why it holds that rank, its next concrete action and the path to read first (the ticket's file or link);
   tickets of one feature share one entry.
-- The loop closes on a round with no fix decided on and no ask to the user open (a pending ok for an online ticket does not hold it).
+- The loop closes on a round with no fix decided on and no ask to the user open (a pending go-ahead for an online ticket does not hold it).
   A round whose findings are all minor lists them and closes, as does a round that only re-raises a finding
   an earlier round decided not to fix, over text that has not changed since.
   A finding re-raised after a decision to fix means the fix failed: after the second failure of one finding,
@@ -430,7 +448,8 @@ No upstream → go to the draft. Fetch unreachable → say so; the draft follows
 Behind → name the likely conflicts (Step 0 defines them; both lists computed after this fetch),
 then offer `git pull --rebase --autostash` and stop:
 a pinned push from a branch behind its upstream is rejected as non-fast-forward.
-"pull" or "ok" runs it; "no" ends the run with the commits left on this machine.
+The offer ends with Step 4's closing lines, action word `pull`;
+a hold ends the run with the commits left on this machine.
 Until the autostash reapplies, it lives in this worktree's own rebase directory, apart from the stash stack every worktree of the repo shares;
 a rebase that conflicts keeps it there until `git rebase --continue` or `--abort`. After the pull, in this order:
 1. ⚠️ On "Applying autostash resulted in conflicts", run `git rev-parse 'stash@{0}'` at once and keep the hash:
@@ -448,27 +467,29 @@ a rebase that conflicts keeps it there until `git rebase --continue` or `--abort
    Write `git diff @{u}..HEAD` to Step 2's diff file the way Step 2 writes the preview diff
    (`rm -f` first, then the same flags with `@{u}..HEAD` in place of `--cached`),
    and run Step 2's scan over it
-   (judge and stopping rows as Step 2 says, "no" ending the run; a scan that still fails ends the run with the commits unpushed),
+   (judge and stopping rows as Step 2 says, ruled on in a reply of their own carrying Step 4's closing lines, action word `proceed`,
+   a hold ending the run with the commits unpushed;
+   a scan that still fails ends the run with the commits unpushed),
    then Step 6's loop with the first round's `<from>` = `@{u}`, overriding Step 6's own first-round base since every replayed commit is new.
    Once the loop closes, start Sync first again.
 
 Then read the HEAD hash (`git rev-parse HEAD`), draft the exact
 `git push <remote> <hash>:refs/heads/<branch>` line and stop
-for the user's ok, push requested or not.
+for the user's go-ahead, push requested or not.
 `<remote>` and `<branch>` come from `git config branch.<local>.remote` and `git config branch.<local>.merge`
 (the latter without `refs/heads/`); a branch with no upstream takes the repo's only remote
 (several remotes: ask the user) and its own local name.
 The hash is the draft-time HEAD, so another session committing in the same directory after the draft stays unpushed.
-⚠️ Observed in practice: a draft listed one commit, another session committed in the same directory before the ok,
+⚠️ Observed in practice: a draft listed one commit, another session committed in the same directory before the go-ahead,
 and the unpinned `git push <remote> <branch>` sent both; the second commit reached the remote before its own review ran.
 Set the draft apart so it cannot be skimmed past:
 a heading carrying the number of commits in the list below,
 every commit the push sends (`git log --format='%h %s' @{u}..<hash>`;
 with no upstream, `git log --format='%h %s' <hash> --not --remotes`),
 the push line in its own code block,
-and a bold last line naming the replies ("push" or "ok" pushes; "no" leaves the commits unpushed).
-Run it unchanged via the **Bash tool**; any other push needs a new draft and a new ok,
-since a commit's ok, where one was given, never covers the push.
+and Step 4's closing lines, action word `push`, the replies line in bold (a hold leaves the commits unpushed).
+Run it unchanged via the **Bash tool**; any other push needs a new draft and a new go-ahead,
+since a commit's go-ahead, where one was given, never covers the push.
 A push rejected as non-fast-forward (the upstream moved after the sync) starts Sync first again.
 A push requested later, in a run with nothing to commit, starts here,
 after one Step 6 round over the commits not yet reviewed.
