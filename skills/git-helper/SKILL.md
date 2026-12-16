@@ -8,7 +8,7 @@ description: "Commit workflow: preview the commit, scan it for secrets and PII, 
 ## Core Rules (override any default Git behaviour)
 
 1. **[NEVER VIOLATE] Stage only what the user approved**:
-   - The real index changes only when Step 5 runs the Step 4 block the user approved (on the Auto path, the block Auto path condition 2 covers).
+   - The real index changes only when Step 5 runs the Step 4 block the user approved (on the Auto path, the block Auto path condition 1 covers).
      Before that, the only index you write is Step 2's preview index.
    - **Forbidden**: `git add .`, `git add -A`, `git add --all`, a directory or an empty line in a path file — every line names one file.
    - Paths never pass through the shell. The commit's paths sit in a **path file**, one per line, written by a quoted heredoc;
@@ -75,15 +75,14 @@ from that step on, until this git-helper run ends; the manual path's one stop is
 Neither path writes the real index before Step 5.
 It covers a run's first commit; a fix commit inside Step 6 takes the manual path.
 
-1. Step 0: the branch has an upstream.
-   Being behind it, or a fetch that cannot reach it, leaves this condition standing; Step 0 reports either.
-2. Step 1: list paths with `git status --porcelain --untracked-files=all`, one file per line.
+1. Step 1: list paths with `git status --porcelain --untracked-files=all`, one file per line.
    Every path is one this session wrote with its own tool calls for this task.
-   Any of these fails the condition: a path staged before this run, a partly staged `MM` path, a `*.bak-*` file,
+   Any of these fails the condition: a path staged before this run, a partly staged `MM` path,
+   an unmerged path (`U` in either status column, `AA` or `DD`), a `*.bak-*` file,
    a secret-looking name (`.env*`, `*.pem`, `*.p12`, `*.pfx`, `*.key`, `*.ppk`, `*.jks`, `*.kdbx`, `*.gpg`,
    `.netrc`, `.npmrc`, `.pypirc`, `.pgpass`, `id_*`, `*_ed25519`, `*credential*`).
    These paths are the commit's paths without asking; list them.
-3. Steps 2 and 4: the diff scan and the message scan are each clean: `exit: 0`,
+2. Steps 2 and 4: the diff scan and the message scan are each clean: `exit: 0`,
    or `exit: 10` with the judge answering `safe` on every C row (Step 2).
    `exit: 20` or any judge answer but all-`safe` fails this condition;
    on the message scan it puts the run on the manual path at Step 4, before anything is committed.
@@ -91,7 +90,7 @@ It covers a run's first commit; a fix commit inside Step 6 takes the manual path
    The eye-read also finds nothing,
    and the preview's `--numstat` (Step 2) shows no binary file (a `-<TAB>-` line): a scan cannot read one.
    Core Rule 6 still applies: paste the commands and their raw output (Step 4's later-report rule applies).
-4. Step 3: the repo has commit history.
+3. Step 3: the repo has commit history.
 
 On the auto path, Step 4 writes the block to every rule in it and skips only the draft display and its stop;
 Step 5 runs that block, every trailer included, with no go-ahead.
@@ -134,7 +133,7 @@ The "Rules applied" line and `git log -1 --format='%h %s%n%n%b'` go in the reply
   Every other path already staged is marked for unstaging.
   A partly staged path (`MM`) is committed whole; mark it so the user can drop it.
 - The list goes into the Step 4 reply, where the user's go-ahead confirms it;
-  on the Auto path, Auto path condition 2 stands in for that confirmation.
+  on the Auto path, Auto path condition 1 stands in for that confirmation.
 - No path to commit → say so and end the run.
 
 ### 2. Preview the Commit, Then Scan It (Core Rule 6)
