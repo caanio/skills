@@ -225,7 +225,8 @@ inside it always looks like bad luck.
    what's-next questions to, or holds itself. No route → adopt an existing
    `docs/TODO.md` or `TODO.md`; two candidates → ask which one.
    Then: items this session closed leave the list, items it opened enter
-   it, items it advanced get their next action rewritten. Nothing opened,
+   it, items it advanced whose entry carries a next action get it
+   rewritten. Nothing opened,
    closed or advanced → this step writes nothing. An item it opened or
    advanced is still open and no list exists anywhere → create
    `docs/TODO.md`, ending with one unranked entry that points at the
@@ -234,15 +235,15 @@ inside it always looks like bad luck.
    whichever of `CLAUDE.md` / `AGENTS.md` the repo already loads; with
    neither, list the missing route under part 3 of the delivery message.
    One entry per open item, in priority order. Each entry you write or
-   rewrite carries what it is, why it holds that rank, its next concrete
-   action, and the path to read first.
+   rewrite carries what it is, plus the path to its ticket when it has one.
    Tickets of one feature share one entry pointing at their folder or
    label. Detail stays in its own doc (ADR, spec, ticket, a topic list) and
    the entry points at it — which is why this step comes after the real
    docs: written first, it points at content that no longer exists.
    *Done when*: every item this session opened, and every tracker ticket
    it opened or re-ranked that is still open, has an entry; every item it
-   advanced has a current next action; every item it closed is gone; the
+   advanced whose entry carries a next action has it current; every item
+   it closed is gone; the
    list order is the priority order; the list, and any route line you
    added, passed the Docs row's read-back.
    ⚠️ This checks a different scope than step 2: step 2 asks "did *this round's*

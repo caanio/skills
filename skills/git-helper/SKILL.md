@@ -424,8 +424,8 @@ the commit, it would leave no point at which these reviews can run.
   The list is the one the repo's `CLAUDE.md` / `AGENTS.md` routes what's-next questions to, or holds itself;
   with neither, an existing `docs/TODO.md` or `TODO.md` (two candidates → ask which one);
   with none of these the issue tracker is the list: the ticket is its own entry and nothing is written.
-  A closed item leaves the list; an opened ticket gets one entry, placed by priority, carrying what it is,
-  why it holds that rank, its next concrete action and the path to read first (the ticket's file or link);
+  A closed item leaves the list; an opened ticket gets one entry, placed by priority, carrying what it is
+  and the path to the ticket (its file or link);
   tickets of one feature share one entry.
 - The loop closes on a round with no fix decided on and no ask to the user open (a pending go-ahead for an online ticket does not hold it).
   A round whose findings are all minor lists them and closes, as does a round that only re-raises a finding

@@ -115,13 +115,13 @@ only the files already there.
    create `docs/TODO.md` and add a route line to whichever of
    `CLAUDE.md` / `AGENTS.md` the repo loads (neither → tell the user
    the list has no route line). Confirm each *follow-up* candidate from
-   step 1 has an entry there — what it is, why it holds its rank, its
-   next concrete action, the path to read first. Add any that are
-   missing, in priority order, and decide whether each also belongs in
-   this project's issue tracker.
+   step 1 has an entry there saying what it is, and the ticket's path when
+   it has one. Add any that are missing, in priority order, and decide
+   whether each also belongs in this project's issue tracker.
    Write each session-only fact into the entry of the work it belongs to,
-   as that entry's current state, adding that entry when none exists, and
-   update the entry's next concrete action when the fact changes it.
+   as that entry's current state, adding that entry when none exists; an
+   entry that already carries a next concrete action gets it updated when
+   the fact changes it.
    Give each *finding* a disposition: an issue-tracker or next-steps
    entry, fixed (name the commit), or not handled with its reason. When
    the report is in the repo, write the disposition beside its item
