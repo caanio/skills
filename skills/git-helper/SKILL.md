@@ -25,7 +25,7 @@ description: "Commit workflow: preview the commit, scan it for secrets and PII, 
      `--literal-pathspecs` makes `*` match a file named `*` and nothing else.
      Needs a git whose `add` and `reset` take `--pathspec-from-file` and whose `diff` takes `--no-relative` [unconfirmed: the first release with both is not looked up].
    - This rule and Core Rule 2 bind the real index; Step 2's `GIT_INDEX_FILE` commands write only the preview.
-   - In a linked worktree, the locations and the `-C` prefix take [`WORKTREE.md`](WORKTREE.md)'s literal form (Step 0 decides).
+   - In a run spelled by [`WORKTREE.md`](WORKTREE.md) (Step 0 says when), the locations, the `-C` prefix and the file names in commands handed to the user take its form, which wins over this file's.
    - The one other write to the real index is Step 7's sync, after its own go-ahead: the `git pull --rebase --autostash`
      and its hold's `git restore --staged <file>`, which names a conflicted file as `git status` prints it.
 
@@ -137,6 +137,8 @@ The "Rules applied" line and `git log -1 --format='%h %s%n%n%b'` go in the reply
 - Pick the paths this commit should hold, copied as porcelain prints them (Core Rule 1).
   Every other path already staged is marked for unstaging.
   A partly staged path (`MM`) is committed whole; mark it so the user can drop it.
+  Listed as deleted: a path whose status shows `D` and a rename's `old`, even when a `??` line names the same path;
+  an unmerged path only when its file is gone from disk, whatever its letters.
 - **Name swap**: a file became a directory or the reverse. The status shows a deleted path (a rename's `old` included)
   beside a new path under it (`a` deleted, `a/x` new) or above it (`d/f` deleted, `d` new); compare the paths case-sensitively, without their surrounding quotes.
   A commit cannot hold both names, so a new path brings its deletions with it: list every one as deleted, or leave the new path out too.
@@ -163,20 +165,27 @@ GIT_HELPER_END
 P="$(git rev-parse --path-format=absolute --git-path git-helper-preview.index)"
 GIT_INDEX_FILE="$P" git read-tree HEAD   # no commits yet: git read-tree --empty
 GIT_INDEX_FILE="$P" git -C "$(git rev-parse --show-toplevel)" --literal-pathspecs add --pathspec-from-file="$F"
-GIT_INDEX_FILE="$P" git diff --cached --no-renames --no-relative --ignore-submodules=none --numstat
+GIT_INDEX_FILE="$P" git diff --cached --no-renames --no-relative --ignore-submodules=none --numstat --summary
 D="$(git rev-parse --path-format=absolute --git-path git-helper-preview.diff)"
 rm -f "$D"
 GIT_INDEX_FILE="$P" git -c core.quotepath=false diff --cached --no-relative --ignore-submodules=none --no-color --no-ext-diff --no-textconv --src-prefix=a/ --dst-prefix=b/ --output="$D"
 GIT_INDEX_FILE="$P" git write-tree
 ```
 
-**Path check.** Compare numstat's paths with Step 1's list, by path, not spelling. The two must match; fix a difference, then rebuild the preview:
+**Path check.** Compare by path, not spelling: numstat's paths with Step 1's list, and the ` delete mode` lines' paths with the list's deletions.
+Both must match. A difference is corrected and the preview rebuilt, or it ends the run:
 - Printed but not listed: a deletion that a picked new path brings with it (Step 1's name swap) joins the list,
   and on the Auto path condition 1 judges it too. Any other path is unapproved: correct the path-file line that staged it.
-- Listed but not printed: compare its path-file line with the path as Step 1's status printed it.
+- Listed, not as deleted, yet on a `delete mode` line: the file went since Step 1, so start again there.
+- Listed but not printed, or listed as deleted with no `delete mode` line: compare its path-file line with the path as Step 1's status printed it.
   The line is missing (for a name-swap deletion, its new path's line) or differs → correct the path file.
-  The line is right → git found no change to stage or refused the path. Say which path and quote what `git add` printed, if anything,
+  The line is right → git found no change to stage, refused the path, or, for a deletion, read the file still on disk
+  (left there by `git rm --cached`, or recreated since). Say which path and quote what `git add` printed, if anything,
   then end the run with the list and the user's staging as they are; the user decides whether to run again without that path.
+  For a removal already staged (a status of `D` then a space, or the `old` of a rename with `R` in the first column), the reply gives the user these two ways on instead, since a run without the path would unstage it:
+  commit the staged removal by hand with a plain `git commit`, which takes everything staged (naming the path there commits the file on disk);
+  or, to commit the file's content, unstage the removal and run again: `git -C "$(git rev-parse --show-toplevel)" --literal-pathspecs reset -q -- <path>`,
+  `<path>` being the top-level-relative path, quoted for the shell in place of git's own escaping (a path that matches nothing still exits 0).
   After a `fatal:` nothing was staged, so this bullet covers only the path the message names.
 
 Shell variables do not survive between Bash calls, so each later preview command sets `P` the same way.
@@ -409,6 +418,7 @@ and start again at Step 1 on the manual path, which now lists those paths as sta
 One go-ahead covers every command in the block. A command that would differ from the
 block in any character — a reworded line, an added trailer — needs a new draft
 and a new go-ahead. A failed commit ends the run: report the error to the user.
+A commit a hook or the harness denies is a failed commit too, except one a harness refuses for its form: that follows `WORKTREE.md`'s restart rule.
 Step 6 follows every successful commit, push requested or not.
 
 ### 6. Review Loop (after every commit)

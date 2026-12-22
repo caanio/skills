@@ -2,10 +2,11 @@
 
 Spell every git-helper command this way for the whole run when Step 0 finds a linked worktree,
 or once a harness refuses a git-helper command for its form.
-A refusal at Step 5 comes after the block was cleared to run, and its earlier commands may already have changed the real index:
-stop there, say which commands ran, and start again at Step 1 on the manual path in this form,
-as `SKILL.md` Step 5 does after a `write-tree` mismatch. Step 1 then shows the real index as those commands left it,
+
+**Restart rule.** A refusal for form at Step 5 comes after the block was cleared to run, and its earlier commands may already have changed the real index:
+stop there, say which commands ran, and start again at Step 1 on the manual path in this form. Step 1 then shows the real index as those commands left it,
 and the new block runs only on its own new go-ahead.
+
 Every rule in `SKILL.md` still binds: the preview index, the diff and message scans, the judge, the binary check,
 the `write-tree` comparison and the one go-ahead. Only the spelling changes, so the checks stay equivalent.
 
@@ -25,7 +26,12 @@ cannot be read from the command text alone. Refusals hit in recorded sessions, w
 - A command with a pipe whose text contains the letters `git` anywhere, even one that never runs git:
   a temp directory named `git-helper.*`, a grep pattern holding `github_pat_`.
 
+Claude Code 2.1.355 (2026-12-22) still refuses the shared `.git` index and accepted the other forms above;
+`core.hooksPath` was not retried. Use the forms below whatever the version.
+
 Accepted: one git command per call with literal absolute paths, `GIT_INDEX_FILE` outside `.git` included;
+`git pull --rebase --autostash`, the `HEAD...@{u}` / `@{u}...HEAD` diffs, `git rev-parse 'stash@{0}'`
+and `git stash list --format='%gd %H %gs'`, as `SKILL.md` writes them;
 `git commit -m "$(cat <<'EOF' … EOF)"`, its message mentioning git included; a quoted heredoc writing a file;
 a pipe of non-git commands over files whose path and pattern hold no `git`;
 `bash <skill dir>/scan.sh … ; echo "exit: $?"`, its path holding `git`, with no pipe.
@@ -45,10 +51,15 @@ BSD `mktemp` keeps the X's and appends its own suffix, which works the same.
 `<tmp>/paths` and `<tmp>/unstage` replace Core Rule 1's `--git-path` locations,
 and `-C <top>` replaces `-C "$(git rev-parse --show-toplevel)"`.
 When `<top>` itself holds the letters `git` (a worktree named `git-helper-…`), every git command carrying `-C <top>`
-is refused as naming git twice: leave `-C <top>` out of every form below and run it from `<top>`.
-Check first that `pwd` prints `<top>`; a session elsewhere runs `cd <top>` as its own call before these forms,
+can be refused as naming git twice. Unless `<top>` is a second repo (**A commit in a second repo** below), leave `-C <top>` out of every form below and run it from `<top>`.
+Before running without `-C`, check that `pwd` prints `<top>`; a session elsewhere runs `cd <top>` as its own call before these forms,
 since the path files' entries resolve from the working directory.
 One `<tmp>` serves the whole run, a restart at Step 1 and a Step 6 fix commit included; **Run end** below removes it.
+
+**Commands handed to the user.** Every git command a reply gives the user to run by hand (such as the two in Step 2's path check)
+carries the literal `-C <top>`, a plain `git commit` and a `<top>` holding `git` included, and names files top-level-relative
+(`git status -sb` prints them relative to the working directory):
+the user's shell may stand in the main checkout or another repo, and no harness check applies there.
 
 **Step 0.** Plain `git fetch`, with the tool call's own timeout (about 20 s) in place of `ConnectTimeout`;
 a timeout reads as "fetch unreachable".
@@ -61,7 +72,7 @@ cat > <tmp>/paths <<'GIT_HELPER_END'
 GIT_HELPER_END
 GIT_INDEX_FILE=<tmp>/preview.index git read-tree HEAD   # no commits yet: git read-tree --empty
 GIT_INDEX_FILE=<tmp>/preview.index git -C <top> --literal-pathspecs add --pathspec-from-file=<tmp>/paths
-GIT_INDEX_FILE=<tmp>/preview.index git diff --cached --no-renames --no-relative --ignore-submodules=none --numstat --output=<tmp>/numstat
+GIT_INDEX_FILE=<tmp>/preview.index git diff --cached --no-renames --no-relative --ignore-submodules=none --numstat --summary --output=<tmp>/numstat
 GIT_INDEX_FILE=<tmp>/preview.index git -c core.quotepath=false diff --cached --no-relative --ignore-submodules=none --no-color --no-ext-diff --no-textconv --src-prefix=a/ --dst-prefix=b/ --output=<tmp>/preview.diff
 GIT_INDEX_FILE=<tmp>/preview.index git write-tree
 ```
@@ -87,9 +98,9 @@ bash <skill dir>/scan.sh --text --file <tmp>/message; echo "exit: $?"
 ```
 
 **Step 4.** Read the draft's diff from `<tmp>/preview.diff`. Run the staged list's `git diff` as `SKILL.md` writes it,
-a call of its own with no `-C`: `--no-relative` keeps its paths top-level-relative from any directory. The block keeps its order and content,
+a call of its own, with `-C <top>` only in a second repo: `--no-relative` keeps its paths top-level-relative from any directory. The block keeps its order and content,
 with `<tmp>/unstage` and `<tmp>/paths` as the path files and `-C <top>` in both pathspec commands
-(left out, with every other `-C <top>` below, when `<top>` holds `git`):
+(left out where **Lookups** above says so):
 
 ```bash
 cat > <tmp>/unstage <<'GIT_HELPER_END'
@@ -117,6 +128,19 @@ Staged list empty → leave out the unstage file and `reset`.
 No commits yet and the list not empty → replace those two with `git read-tree --empty`.
 In the draft, `<top>` and `<tmp>` appear as the literal paths the lookups printed.
 Step 5 compares `git write-tree` with Step 2's hash exactly as `SKILL.md` says.
+
+**Step 7 sync scan.** Two calls write the diff, then **Step 2 scan** above reads it:
+
+```bash
+rm -f <tmp>/preview.diff
+git -c core.quotepath=false diff @{u}..HEAD --no-relative --ignore-submodules=none --no-color --no-ext-diff --no-textconv --src-prefix=a/ --dst-prefix=b/ --output=<tmp>/preview.diff
+```
+
+**A commit in a second repo.** `<top>` is that repo's root (`git -C <a folder in it> rev-parse --show-toplevel`), and every git command of the run carries `-C <top>`,
+the ones written without it above included, even when `<top>` holds the letters `git`:
+a `cd` out of the session's worktree does not last to the next call, so without `-C` a command runs in the session's own repo.
+When the harness refuses `-C <top>` itself, no other form is left, so end the run in place of the restart rule:
+say which commands ran, and that this commit needs a session opened in that repo.
 
 **Run end.** The run ends when the user answers a draft or offer with a hold; after a push that succeeded or failed,
 except one `SKILL.md` Step 7 sends back to Sync first; and wherever else `SKILL.md` ends it.
