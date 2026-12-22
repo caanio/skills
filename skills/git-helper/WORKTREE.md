@@ -86,7 +86,8 @@ GIT_HELPER_END
 bash <skill dir>/scan.sh --text --file <tmp>/message; echo "exit: $?"
 ```
 
-**Step 4.** Read the draft's diff from `<tmp>/preview.diff`. The block keeps its order and content,
+**Step 4.** Read the draft's diff from `<tmp>/preview.diff`. Run the staged list's `git diff` as `SKILL.md` writes it,
+a call of its own with no `-C`: `--no-relative` keeps its paths top-level-relative from any directory. The block keeps its order and content,
 with `<tmp>/unstage` and `<tmp>/paths` as the path files and `-C <top>` in both pathspec commands
 (left out, with every other `-C <top>` below, when `<top>` holds `git`):
 
@@ -95,7 +96,7 @@ cat > <tmp>/unstage <<'GIT_HELPER_END'
 SPEC.md
 GIT_HELPER_END
 
-git -C <top> --literal-pathspecs restore --staged --pathspec-from-file=<tmp>/unstage
+git -C <top> --literal-pathspecs reset -q --pathspec-from-file=<tmp>/unstage
 
 cat > <tmp>/paths <<'GIT_HELPER_END'
 src/core/database.py
@@ -112,7 +113,7 @@ EOF
 )"
 ```
 
-Nothing staged → leave out the unstage file and `restore --staged`.
-No commits yet and something staged → replace those two with `git read-tree --empty`.
+Staged list empty → leave out the unstage file and `reset`.
+No commits yet and the list not empty → replace those two with `git read-tree --empty`.
 In the draft, `<top>` and `<tmp>` appear as the literal paths the lookups printed.
 Step 5 compares `git write-tree` with Step 2's hash exactly as `SKILL.md` says.

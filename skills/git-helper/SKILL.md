@@ -10,18 +10,18 @@ description: "Commit workflow: preview the commit, scan it for secrets and PII, 
 1. **[NEVER VIOLATE] Stage only what the user approved**:
    - The real index changes only when Step 5 runs the Step 4 block the user approved (on the Auto path, the block Auto path condition 1 covers).
      Before that, the only index you write is Step 2's preview index.
-   - **Forbidden**: `git add .`, `git add -A`, `git add --all`, a directory or an empty line in a path file — every line names one file.
+   - **Forbidden**: `git add .`, `git add -A`, `git add --all`, an empty line in a path file, a directory in the commit's path file — each of its lines names one file.
    - Paths never pass through the shell. The commit's paths sit in a **path file**, one per line, written by a quoted heredoc;
      ONE `git add` reads it. A path with `'`, `*`, a space or non-ASCII stays literal that way.
-     The paths to unstage get a second path file the same way.
+     The paths to unstage get a second path file the same way, its lines copied from the staged list (Step 4, block item 1).
      Locations: `$(git rev-parse --path-format=absolute --git-path git-helper-paths)` and `…git-helper-unstage`.
-   - Write each line as `git status --porcelain` prints the path: top-level-relative, and in git's own double-quoted C-escaping
+   - Write each line of the commit's path file as `git status --porcelain` prints the path: top-level-relative, and in git's own double-quoted C-escaping
      when it has special characters (`"sub/a b.txt"`), which `--pathspec-from-file` undoes.
      A rename line `R  old -> new` gives two lines, `old` and `new`.
    - Every git command that reads a path file starts `git -C "$(git rev-parse --show-toplevel)" --literal-pathspecs`
      and ends `--pathspec-from-file=<path file>`: `-C` makes top-level-relative paths resolve from any directory,
      `--literal-pathspecs` makes `*` match a file named `*` and nothing else.
-     Needs a git whose `add` and `restore` take `--pathspec-from-file` [unconfirmed: the first release with it is not looked up].
+     Needs a git whose `add` and `reset` take `--pathspec-from-file` and whose `diff` takes `--no-relative` [unconfirmed: the first release with both is not looked up].
    - This rule and Core Rule 2 bind the real index; Step 2's `GIT_INDEX_FILE` commands write only the preview.
    - In a linked worktree, the locations and the `-C` prefix take [`WORKTREE.md`](WORKTREE.md)'s literal form (Step 0 decides).
    - The one other write to the real index is Step 7's sync, after its own go-ahead: the `git pull --rebase --autostash`
@@ -77,7 +77,7 @@ It covers a run's first commit; a fix commit inside Step 6 takes the manual path
 
 1. Step 1: list paths with `git status --porcelain --untracked-files=all`, one file per line.
    Every path is one this session wrote with its own tool calls for this task.
-   Any of these fails the condition: a path staged before this run, a partly staged `MM` path,
+   Any of these fails the condition: a path staged before this run or since Step 1 (Step 4's staged list shows it), a partly staged `MM` path,
    an unmerged path (`U` in either status column, `AA` or `DD`), a `*.bak-*` file,
    a secret-looking name (`.env*`, `*.pem`, `*.p12`, `*.pfx`, `*.key`, `*.ppk`, `*.jks`, `*.kdbx`, `*.gpg`,
    `.netrc`, `.npmrc`, `.pypirc`, `.pgpass`, `id_*`, `*_ed25519`, `*credential*`).
@@ -128,6 +128,9 @@ The "Rules applied" line and `git log -1 --format='%h %s%n%n%b'` go in the reply
 
 ### 1. Choose the Commit's Paths
 
+- **Merge in progress** (`git rev-parse -q --verify MERGE_HEAD` prints a hash) → say so in one line and end the run;
+  the user concludes or aborts the merge first. The commit here would conclude it holding only this step's paths:
+  the other side's remaining changes are lost while the history says they were merged, and `write-tree` still matches.
 - Run `git status --porcelain --untracked-files=all`.
 - Pick the paths this commit should hold, copied as porcelain prints them (Core Rule 1).
   Every other path already staged is marked for unstaging.
@@ -266,11 +269,19 @@ a finding joins the stopping rows ruled on in the Step 4 reply.
   made") gets its own sentences.
 - **Show the exact commands, byte for byte.** The draft is the literal block Step 5
   will run, in order, never the message alone:
-  1. the unstage path file, a quoted heredoc as in Step 2, holding every path already staged: the ones Step 1 marked for
-     unstaging and this commit's own that are staged, so the real index starts from HEAD like the preview.
-     A staged rename takes two lines, old and new, as in the commit's path file;
-  2. `restore --staged` reading the unstage file, in Core Rule 1's command form (written out in the example below);
-  Nothing staged → leave out steps 1 and 2. No commits yet and something staged → replace steps 1 and 2 with the single command
+  1. the unstage path file, a quoted heredoc as in Step 2, holding the **staged list**: every line that
+     `git diff --cached --name-only --no-renames --no-relative --ignore-submodules=none`
+     prints for the real index, run as its own call just before the draft.
+     It covers this commit's own staged paths too, so the real index starts from HEAD like the preview.
+     Copy each line as printed: a rename already gives both names, and a path with a space comes without quotes, which the file accepts.
+     Then match the list against the paths Step 1 marked for unstaging, by path, not spelling: porcelain's `"sp ace"` and the list's `sp ace` are one path.
+     A marked path the list lacks is not staged: name it in the reply as dropped.
+     A listed path that is neither marked for unstaging nor in this commit was staged since Step 1: name it under "Unstaged first".
+     On the Auto path nothing was staged at Step 1, so any line in the list fails Auto path condition 1;
+  2. `reset -q` reading the unstage file, in Core Rule 1's command form (written out in the example below).
+     With a path file it writes the index alone, and it takes the staged paths `restore --staged` refuses:
+     `a/x` where HEAD has a file `a`, and an unmerged path HEAD lacks;
+  Staged list empty → leave out steps 1 and 2. No commits yet and the list not empty → replace steps 1 and 2 with the single command
   `git read-tree --empty`: it needs no file, unstages every staged path (all of them are unstaged anyway),
   and succeeds where `git rm --cached` refuses an `AM` path;
   3. the commit's path file, the same quoted heredoc as Step 2;
@@ -278,12 +289,11 @@ a finding joins the stopping rows ruled on in the Step 4 reply.
   5. `git write-tree`, which Step 5 compares to Step 2's tree hash;
   6. the full `git commit` heredoc (required for multi-line messages) with every
      trailer your environment appends (e.g. a `Co-Authored-By:` line).
-  The unstage file lists only paths that are staged now: `restore --staged` errors on a path that is neither in HEAD nor staged,
-  and fails the whole call. The commit's path file also takes the old path of a rename and a path deleted in the working tree
+  The commit's path file also takes the old path of a rename and a path deleted in the working tree
   (`D`, written like any other line); `git add` stages both removals.
   What the user approves is exactly what lands in the log, until a Step 7 sync replays it.
   The push gets its own block in Step 7, after Step 6's review loop.
-- **The reply is the run's one stop**: Step 0's fetch result and the overlap line when there is one, Step 1's list,
+- **The reply is the run's one stop**: Step 0's fetch result and the overlap line when there is one, Step 1's list with any dropped path,
   the diff scan and the message scan shown as Step 2 says with the judge's answer and any stopping rows numbered, Step 3's verdict, then the block,
   and the closing lines below.
 - **Closing lines and replies** — every stop this skill makes: this commit draft (Step 6 fix commits included), Step 7's pull offer,
@@ -340,7 +350,7 @@ cat > "$(git rev-parse --path-format=absolute --git-path git-helper-unstage)" <<
 SPEC.md
 GIT_HELPER_END
 
-git -C "$(git rev-parse --show-toplevel)" --literal-pathspecs restore --staged --pathspec-from-file="$(git rev-parse --path-format=absolute --git-path git-helper-unstage)"
+git -C "$(git rev-parse --show-toplevel)" --literal-pathspecs reset -q --pathspec-from-file="$(git rev-parse --path-format=absolute --git-path git-helper-unstage)"
 
 cat > "$(git rev-parse --path-format=absolute --git-path git-helper-paths)" <<'GIT_HELPER_END'
 src/core/database.py

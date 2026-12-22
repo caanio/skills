@@ -5,7 +5,7 @@ description: Capture a pasted article, post, thread, video or official-guide lin
 
 # Clipping capture
 
-Version: 1.4.0 | Date: 2026-12-14
+Version: 1.5.0 | Date: 2026-12-22
 
 A clipping stores what a source claims and where it came from. **Captured is not adopted**:
 nothing in it changes a rule or workflow until a later evaluation says so.
@@ -16,7 +16,8 @@ nothing in it changes a rule or workflow until a later evaluation says so.
    with none, create `docs/clippings/pending/`.
    When the folder already holds clippings, use their language and heading wording for the sections in step 3; the section order in step 3 always holds.
 2. Read the whole source. Done = every part the page offers has been opened, or is listed under Not retrieved with what is missing and how much:
-   - Open the page in a browser; read-only clicks in a logged-in session are fine; stop at a login, password or 2FA prompt.
+   - Open the page in a browser; read-only clicks in a logged-in session are fine; stop at a login, password or 2FA prompt:
+     the user fills it in, and you enter nothing there.
    - Open every image on the page (screenshots, tables).
    - Attached and referenced content is part of the source: an article attached to a post (an X Article card, a linked write-up)
      and the original post a reply points to are each opened and read in full.
@@ -72,7 +73,8 @@ nothing in it changes a rule or workflow until a later evaluation says so.
      `Original:` (only for a repost or copy: the original post's URL and author), status `unevaluated`.
      A video's or guide's own origin (page, channel, release date, length) sits in the same section.
      An X, Threads or other login-gated social source adds `Login: yes` and a `Replies:` line
-     (how many read, how many stayed unloaded, e.g. "first 10 read, 14 not loaded").
+     (how many read, how many stayed unloaded, e.g. "first 10 read, 14 not loaded";
+     an unloaded count the page does not show is written `[unconfirmed]`).
    - **Timeline**: events and dates the source mentions, post time, capture time, in date order.
    - **Key points**: the source's claims one by one. A claim without evidence in the source is looked up first, read-only,
      at its primary source (the repo page, official docs, release notes); numbers, versions and repo names above all.
