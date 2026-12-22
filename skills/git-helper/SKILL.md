@@ -18,6 +18,8 @@ description: "Commit workflow: preview the commit, scan it for secrets and PII, 
    - Write each line of the commit's path file as `git status --porcelain` prints the path: top-level-relative, and in git's own double-quoted C-escaping
      when it has special characters (`"sub/a b.txt"`), which `--pathspec-from-file` undoes.
      A rename line `R  old -> new` gives two lines, `old` and `new`.
+   - Leave a **name-swap deletion** (Step 1) out of the path file when its new path is in: `git add` of the new path stages the deletion too.
+     A line for `a`, now a directory, would stage every file under it, unapproved ones included.
    - Every git command that reads a path file starts `git -C "$(git rev-parse --show-toplevel)" --literal-pathspecs`
      and ends `--pathspec-from-file=<path file>`: `-C` makes top-level-relative paths resolve from any directory,
      `--literal-pathspecs` makes `*` match a file named `*` and nothing else.
@@ -108,9 +110,9 @@ The "Rules applied" line and `git log -1 --format='%h %s%n%n%b'` go in the reply
 - **Behind remote** → report the behind count (`behind N` inside the brackets of `git status -sb`'s first line, `[ahead M, behind N]` when both) with the fetch result; go on, and Step 7 syncs before the push.
   A sync here replays the same local commits through the same conflicts, only earlier,
   and the push cannot land until the branch holds the upstream, so the sync waits for Step 7.
-  The **likely conflicts** are the paths on two lists: the upstream's, `git diff --name-only --no-renames HEAD...@{u}`
+  The **likely conflicts** are the paths on two lists: the upstream's, `git diff --name-only --no-renames --no-relative --ignore-submodules=none HEAD...@{u}`
   (a rename gives both names), and this side's: here the commit's Step 1 paths, at Step 7 the unpushed commits'
-  (`git diff --name-only --no-renames @{u}...HEAD`). The lists are for matching, not for the reply.
+  (`git diff --name-only --no-renames --no-relative --ignore-submodules=none @{u}...HEAD`). The lists are for matching, not for the reply.
   After Step 1, any likely conflicts go in one **overlap line**:
   in the Step 4 reply, or on the Auto path in the reply after the commit. None → no overlap line.
 - **Fetch unreachable** (offline / LAN-only remote) → say so in one line, note ahead/behind info is stale, and go on:
@@ -135,6 +137,12 @@ The "Rules applied" line and `git log -1 --format='%h %s%n%n%b'` go in the reply
 - Pick the paths this commit should hold, copied as porcelain prints them (Core Rule 1).
   Every other path already staged is marked for unstaging.
   A partly staged path (`MM`) is committed whole; mark it so the user can drop it.
+- **Name swap**: a file became a directory or the reverse. The status shows a deleted path (a rename's `old` included)
+  beside a new path under it (`a` deleted, `a/x` new) or above it (`d/f` deleted, `d` new); compare the paths case-sensitively, without their surrounding quotes.
+  A commit cannot hold both names, so a new path brings its deletions with it: list every one as deleted, or leave the new path out too.
+  A picked deletion has no safe staging form in two cases: `a`, now a directory, when no new path under it is picked;
+  and `d/f`, when the new `d` is a symlink that is not picked. Say so and end the run.
+  A swap with neither side picked changes nothing.
 - The list goes into the Step 4 reply, where the user's go-ahead confirms it;
   on the Auto path, Auto path condition 1 stands in for that confirmation.
 - No path to commit → say so and end the run.
@@ -145,7 +153,7 @@ Build the commit in a preview index: HEAD plus exactly the Step 1 paths.
 The scans then read what the commit will hold, while the real index, partial staging included, stays as the user left it.
 Run these in one Bash call and keep the printed tree hash for Step 5.
 A `fatal:` line, or no tree hash, means the preview is wrong and its scans read nothing:
-fix the cause and rebuild it before Step 4, on either path; a failed preview never drops the run to the manual path on its own.
+fix the cause and rebuild it before Step 4, on either path, unless the path check below ends the run; a failed preview never drops the run to the manual path on its own.
 
 ```bash
 F="$(git rev-parse --path-format=absolute --git-path git-helper-paths)"
@@ -155,12 +163,21 @@ GIT_HELPER_END
 P="$(git rev-parse --path-format=absolute --git-path git-helper-preview.index)"
 GIT_INDEX_FILE="$P" git read-tree HEAD   # no commits yet: git read-tree --empty
 GIT_INDEX_FILE="$P" git -C "$(git rev-parse --show-toplevel)" --literal-pathspecs add --pathspec-from-file="$F"
-GIT_INDEX_FILE="$P" git diff --cached --numstat
+GIT_INDEX_FILE="$P" git diff --cached --no-renames --no-relative --ignore-submodules=none --numstat
 D="$(git rev-parse --path-format=absolute --git-path git-helper-preview.diff)"
 rm -f "$D"
-GIT_INDEX_FILE="$P" git -c core.quotepath=false diff --cached --no-color --no-ext-diff --no-textconv --src-prefix=a/ --dst-prefix=b/ --output="$D"
+GIT_INDEX_FILE="$P" git -c core.quotepath=false diff --cached --no-relative --ignore-submodules=none --no-color --no-ext-diff --no-textconv --src-prefix=a/ --dst-prefix=b/ --output="$D"
 GIT_INDEX_FILE="$P" git write-tree
 ```
+
+**Path check.** Compare numstat's paths with Step 1's list, by path, not spelling. The two must match; fix a difference, then rebuild the preview:
+- Printed but not listed: a deletion that a picked new path brings with it (Step 1's name swap) joins the list,
+  and on the Auto path condition 1 judges it too. Any other path is unapproved: correct the path-file line that staged it.
+- Listed but not printed: compare its path-file line with the path as Step 1's status printed it.
+  The line is missing (for a name-swap deletion, its new path's line) or differs → correct the path file.
+  The line is right → git found no change to stage or refused the path. Say which path and quote what `git add` printed, if anything,
+  then end the run with the list and the user's staging as they are; the user decides whether to run again without that path.
+  After a `fatal:` nothing was staged, so this bullet covers only the path the message names.
 
 Shell variables do not survive between Bash calls, so each later preview command sets `P` the same way.
 The absolute path keeps a run from a subdirectory pointing at a missing index, which reads as an empty commit.
@@ -242,7 +259,7 @@ a finding joins the stopping rows ruled on in the Step 4 reply.
 
 ### 4. Generate Draft
 
-- Read the preview diff (`GIT_INDEX_FILE="$P" git diff --cached`, `P` set as in Step 2).
+- Read the preview diff (`GIT_INDEX_FILE="$P" git diff --cached --no-relative --ignore-submodules=none`, `P` set as in Step 2).
 - **Describe the preview diff against HEAD, not the session's edit history.**
   Intermediate edits that were later reverted or superseded within the same
   commit are invisible in the diff and must not appear in the message.
@@ -290,7 +307,7 @@ a finding joins the stopping rows ruled on in the Step 4 reply.
   6. the full `git commit` heredoc (required for multi-line messages) with every
      trailer your environment appends (e.g. a `Co-Authored-By:` line).
   The commit's path file also takes the old path of a rename and a path deleted in the working tree
-  (`D`, written like any other line); `git add` stages both removals.
+  (`D`, written like any other line; a name-swap deletion follows Core Rule 1); `git add` stages both removals.
   What the user approves is exactly what lands in the log, until a Step 7 sync replays it.
   The push gets its own block in Step 7, after Step 6's review loop.
 - **The reply is the run's one stop**: Step 0's fetch result and the overlap line when there is one, Step 1's list with any dropped path,
@@ -487,7 +504,7 @@ Then read the HEAD hash (`git rev-parse HEAD`), draft the exact
 for the user's go-ahead, push requested or not.
 `<remote>` and `<branch>` come from `git config branch.<local>.remote` and `git config branch.<local>.merge`
 (the latter without `refs/heads/`); a branch with no upstream takes the repo's only remote
-(several remotes: ask the user) and its own local name.
+(several remotes: ask the user; none: say so and end the run) and its own local name.
 The hash is the draft-time HEAD, so another session committing in the same directory after the draft stays unpushed.
 ⚠️ Observed in practice: a draft listed one commit, another session committed in the same directory before the go-ahead,
 and the unpinned `git push <remote> <branch>` sent both; the second commit reached the remote before its own review ran.
@@ -499,9 +516,11 @@ the push line in its own code block,
 and Step 4's closing lines, action word `push`, the replies line in bold (a hold leaves the commits unpushed).
 Run it unchanged via the **Bash tool**; any other push needs a new draft and a new go-ahead,
 since a commit's go-ahead, where one was given, never covers the push.
-A push rejected as non-fast-forward (the upstream moved after the sync) starts Sync first again.
+A push rejected because the upstream moved after the sync (`non-fast-forward` or `fetch first`) starts Sync first again.
 A push requested later, in a run with nothing to commit, starts here,
 after one Step 6 round over the commits not yet reviewed.
+
+In a run spelled by `WORKTREE.md`, every end of the run, here or at an earlier step, goes through its **Run end** first.
 
 ---
 

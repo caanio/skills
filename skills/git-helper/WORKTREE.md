@@ -48,7 +48,7 @@ When `<top>` itself holds the letters `git` (a worktree named `git-helper-…`),
 is refused as naming git twice: leave `-C <top>` out of every form below and run it from `<top>`.
 Check first that `pwd` prints `<top>`; a session elsewhere runs `cd <top>` as its own call before these forms,
 since the path files' entries resolve from the working directory.
-Delete `<tmp>` (`rm -r <tmp>`) once the run ends.
+One `<tmp>` serves the whole run, a restart at Step 1 and a Step 6 fix commit included; **Run end** below removes it.
 
 **Step 0.** Plain `git fetch`, with the tool call's own timeout (about 20 s) in place of `ConnectTimeout`;
 a timeout reads as "fetch unreachable".
@@ -61,12 +61,12 @@ cat > <tmp>/paths <<'GIT_HELPER_END'
 GIT_HELPER_END
 GIT_INDEX_FILE=<tmp>/preview.index git read-tree HEAD   # no commits yet: git read-tree --empty
 GIT_INDEX_FILE=<tmp>/preview.index git -C <top> --literal-pathspecs add --pathspec-from-file=<tmp>/paths
-GIT_INDEX_FILE=<tmp>/preview.index git diff --cached --numstat --output=<tmp>/numstat
-GIT_INDEX_FILE=<tmp>/preview.index git -c core.quotepath=false diff --cached --no-color --no-ext-diff --no-textconv --src-prefix=a/ --dst-prefix=b/ --output=<tmp>/preview.diff
+GIT_INDEX_FILE=<tmp>/preview.index git diff --cached --no-renames --no-relative --ignore-submodules=none --numstat --output=<tmp>/numstat
+GIT_INDEX_FILE=<tmp>/preview.index git -c core.quotepath=false diff --cached --no-relative --ignore-submodules=none --no-color --no-ext-diff --no-textconv --src-prefix=a/ --dst-prefix=b/ --output=<tmp>/preview.diff
 GIT_INDEX_FILE=<tmp>/preview.index git write-tree
 ```
 
-Show `<tmp>/numstat` for the binary check, and keep the tree hash for Step 5.
+Show `<tmp>/numstat` for the binary check and the path check, and keep the tree hash for Step 5.
 A git call that exits non-zero is a failed preview, as a `fatal:` line is in `SKILL.md`.
 
 **Step 2 scan.** One call over the diff file the preview wrote; `<skill dir>` is the literal base directory shown when the skill loaded:
@@ -117,3 +117,15 @@ Staged list empty → leave out the unstage file and `reset`.
 No commits yet and the list not empty → replace those two with `git read-tree --empty`.
 In the draft, `<top>` and `<tmp>` appear as the literal paths the lookups printed.
 Step 5 compares `git write-tree` with Step 2's hash exactly as `SKILL.md` says.
+
+**Run end.** The run ends when the user answers a draft or offer with a hold; after a push that succeeded or failed,
+except one `SKILL.md` Step 7 sends back to Sync first; and wherever else `SKILL.md` ends it.
+There, before the reply that closes the run, remove `<tmp>` in a call of its own, by the literal path this run's `mktemp` printed:
+
+```bash
+rm -r <tmp>
+```
+
+A turn that stops to wait on the user keeps `<tmp>`: the pending block and the later steps still use it.
+No such path in view → remove nothing; say so when the lookups did run.
+The closing reply says the cleared-lines file went with `<tmp>` where it would name it.
