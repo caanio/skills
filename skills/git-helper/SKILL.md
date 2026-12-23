@@ -32,6 +32,7 @@ description: "Commit workflow: preview the commit, scan it for secrets and PII, 
 2. **Separate analysis from execution**:
    - Analysis (Steps 0–4): use only commands that leave the real index and working tree untouched —
      `git status`, `git diff`, `git log` (Step 3), `git fetch` and `git ls-remote` (Step 0),
+     `git rev-parse` and `git config` as lookups that only read,
      and these writes, each to its own file only: Step 2's preview commands (the preview index, the path file, the diff file),
      Step 4's message heredoc (the message file), Step 2's scan run (the `--cleared-out` file),
      every scan run (`scan.sh`'s own temp directory), the held list (its own section) and the loop file (Step 6).

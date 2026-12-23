@@ -56,8 +56,7 @@ The gate between "I think it works" and "it is done".
    its risk — the Code row below draws that line. This rule fixes *who sets the
    standard*, not *how much review every change gets*: you may not quietly lower
    the bar for your own work. That proportionality is specific to code. The
-   Docs row and the wrap-up
-   read-back have no size exemption — a one-line edit to a rules file still gets
+   Docs row has no size exemption — a one-line edit to a rules file still gets
    read back, because the failure there is silent.
 
 2. **[NEVER VIOLATE] A yes/no confirmation question about a destructive
@@ -190,17 +189,16 @@ inside it always looks like bad luck.
    just invalidated?"
    If yes, update it. If unsure, list the candidates and ask — never skip
    silently. Do not re-transcribe what the code already states.
-3. **Prove step 2 actually happened.** If you edited any doc, hand the changed
-   file plus a summary of the intended change to a fresh reader and ask whether
-   the file now reflects it. It must answer yes *and* **quote the passage back**.
-   If it cannot, return to step 2 and really make the edit — you may not
-   proceed. Twice unable to answer → stop and ask (no user → downgrade).
-   This is deliberately narrower than the open-ended read-back above: that one
-   asks "does this file teach correctly?", this one only asks "did the edit
-   land?". Telling the reader what you intended would anchor the first question,
-   but it *is* the second one — which is why the answer has to be a quotation
-   rather than a yes. A doc edited in step 2 still owes the Docs row's open
-   read-back on top of this check; run it before step 4.
+3. **Prove step 2 actually happened.** For each doc you edited, quote the
+   changed passage from `git diff <last commit before this session> -- <file>`
+   (a file git shows no diff for because it is untracked, ignored or outside
+   the repo: from the file itself) and check that it says what you intended.
+   No such passage → the edit never landed: return to step 2 and really make
+   it. The same doc still missing after that → stop and ask (no user →
+   downgrade).
+   This check only asks "did the edit land?". Whether the file teaches
+   correctly is the Docs row's open read-back, which a doc edited in step 2
+   still owes; run it before step 4.
    ⚠️ Without this check, step 2 degrades into claiming an update that was never
    made — observed in practice, not hypothetical.
 4. **Decide out loud whether this also needs the adversarial second opinion**

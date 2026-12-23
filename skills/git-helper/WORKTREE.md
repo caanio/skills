@@ -13,21 +13,13 @@ the `write-tree` comparison and the one go-ahead. Only the spelling changes, so 
 ## What gets refused
 
 ⚠️ Claude Code's worktree-isolated sessions check each Bash call before it runs and refuse it when git's target
-cannot be read from the command text alone. Refusals hit in recorded sessions, with the message's key phrase:
-
-- git piped into another command (`git diff … | grep …`): "too complex to verify that it stays inside the worktree".
-- `$(git …)` inside a git command: "names git more than once in a single command".
-- `GIT_INDEX_FILE` under the shared `.git`, where `--git-path` points (`.git/worktrees/<name>/…`): "the shared checkout".
-- `GIT_INDEX_FILE=$TMPDIR/…` and `-C "$(pwd)"`: "too complex to verify that it stays inside the worktree".
-- `-C .`: "points git at a directory computed at runtime".
-- `GIT_SSH_COMMAND=… git …`: "sets GIT_SSH_COMMAND, injecting git configuration".
-- `git -c` with the keys `core.sshCommand` or `core.hooksPath`: "injecting configuration".
-  The key decides: `-c core.quotepath=false` was accepted; treat any key not named here as untested.
-- A command with a pipe whose text contains the letters `git` anywhere, even one that never runs git:
-  a temp directory named `git-helper.*`, a grep pattern holding `github_pat_`.
-
-Claude Code 2.1.355 (2026-12-22) still refuses the shared `.git` index and accepted the other forms above;
-`core.hooksPath` was not retried. Use the forms below whatever the version.
+cannot be read from the command text alone; the refusal message names the reason.
+Sessions recorded before the 2.1.355 run were refused for git in a pipe, `$(git …)` inside a git command, `-C .`, `-C "$(pwd)"`, `GIT_INDEX_FILE=$TMPDIR/…`,
+a piped command whose text holds the letters `git`, and injected git configuration (`GIT_SSH_COMMAND=…`, `-c core.sshCommand`, `-c core.hooksPath`).
+2.1.355 accepted all of these but `core.hooksPath`, which was not retried, and still refused `GIT_INDEX_FILE` under the shared `.git`, where `--git-path` points (`.git/worktrees/<name>/…`): "the shared checkout".
+On 2.1.357 (2026-12-23) a worktree-isolated subagent ran that form and `-c core.hooksPath` unrefused; a main session there is untested,
+and a `-c` key not named here is untested on every version (`core.quotepath` was accepted).
+Use the forms below whatever the version.
 
 Accepted: one git command per call with literal absolute paths, `GIT_INDEX_FILE` outside `.git` included;
 `git ls-remote --exit-code --heads <remote> <ref>` and the `git config` lookups before it (2026-12-23);
