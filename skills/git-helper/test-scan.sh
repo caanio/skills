@@ -1,5 +1,5 @@
 #!/bin/bash
-# test-scan.sh 1.0.0 — tests for scan.sh; needs bash, grep and the POSIX tools scan.sh itself uses.
+# test-scan.sh 1.1.1 — tests for scan.sh; needs bash, grep and the POSIX tools scan.sh itself uses.
 # Usage: bash test-scan.sh    (exit 0 = every case passed)
 # Every sample that should hit is assembled at run time from pieces, so this file scanned by
 # scan.sh holds no line that reads as a credential.
@@ -89,6 +89,36 @@ rep x 420
 rep2=$REP
 rep 7 16
 one_line A token "credential past column 400" "${rep2} ${a1}IA${REP}"
+
+# ---- A closes: a closing keyword before an issue reference, in a message ----
+n1='#12'
+c1='fix'
+for c in "fix: $n1 crash" "docs: Fix $n1 review findings" "Fixes: $n1" "CLOSES $n1" "Resolved $n1." \
+  "fixes owner/repo$n1" "(closes $n1)" "Fixes [$n1]" "Closing issue $n1" "Implements $n1" "$c1 https://host/o/r/issues/12"; do
+  one_line A closes "closes: $c" "$c"
+done
+for c in "Refs $n1" "fix: Handle $n1 crash" "docs: Reword step 4 for $n1" "prefix $n1" "fix 12 typos" "fix C$n1 warnings"; do
+  one_line none cleared "closes nothing: $c" "$c"
+done
+s1='password'
+printf '%s\n' "$c1 $n1: set $s1 = Zq81mmxx" > "$W/both"
+out=$(bash "$S" --text --file "$W/both")
+case $out in
+  *"A	closes	"*"C	kw-value	"*"summary: A=1 C=1 B=0") ok "a closing keyword does not hide a secret on its line" ;;
+  *) bad "closing keyword and secret on one line: $out" ;;
+esac
+printf 'caf\351%ses %s\n' "$c1" "$n1" > "$W/bad8"
+out=$(bash "$S" --text --file "$W/bad8" | tail -1)
+if [ "$out" = "summary: A=1 C=0 B=0" ]; then ok "a closing keyword after an invalid UTF-8 byte is flagged"; else bad "closing keyword after an invalid byte: $out"; fi
+{
+  echo "diff --git a/x.md b/x.md"
+  echo "--- a/x.md"
+  echo "+++ b/x.md"
+  echo "@@ -0,0 +1 @@"
+  echo "+Fixes $n1"
+} > "$W/dc"
+out=$(bash "$S" --file "$W/dc")
+if [ "$out" = "summary: A=0 C=0 B=0" ]; then ok "a diff line with a closing keyword is not flagged"; else bad "closing keyword in a diff: $out"; fi
 
 # ---- C: judge ----
 pw='db_password'

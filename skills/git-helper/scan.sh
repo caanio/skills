@@ -1,10 +1,11 @@
 #!/bin/bash
-# scan.sh 1.0.0 — git-helper secrets/PII scan with three tiers.
-#   A: always stop for the user.  C: hand to a judge subagent.  B: cleared by rule, counted only.
+# scan.sh 1.1.2 — git-helper secrets/PII scan with three tiers.
+#   A: always stop for the user (reason `closes` apart: the caller rewords the message and scans again, or keeps a close that was asked for).  C: hand to a judge subagent.  B: cleared by rule, counted only.
 # Usage: scan.sh [--diff | --text] [--file <path>] [--cleared-out <path>]
-#   --diff (default) reads a `git diff` and scans added lines only; --text scans every line.
+#   --diff (default) reads a `git diff` and scans added lines only; --text scans every line
+#   and, since its input is a commit message, also flags a closing keyword before an issue reference.
 #   Input is --file <path>, else stdin.  --cleared-out writes the B lines (file, line) to <path>.
-# Output: one row per A or C line, `<A|C>\t<reason>\t<file or ->\t<line>`, then `summary: A=<n> C=<n> B=<n>`.
+# Output: one row per A or C line (two when a closing keyword shares a line with another hit), `<A|C>\t<reason>\t<file or ->\t<line>`, then `summary: A=<n> C=<n> B=<n>`.
 # Exit: 0 = no hit or B only; 10 = C and no A; 20 = any A; any other value = the scan failed.
 # A caller trusts only 0/10/20 together with the `summary:` line; anything else means stop.
 #
@@ -46,7 +47,7 @@ while [ $# -gt 0 ]; do
       cleared=$2
       shift ;;
     -h|--help)
-      sed -n '2,9p' "$0"
+      sed -n '2,10p' "$0"
       exit 0 ;;
     *) die "unknown argument: $1" ;;
   esac
@@ -131,6 +132,14 @@ o_gap='[^。.,，;；]{0,12}'
 o_was='was'
 ORIGIN="${o_tag}${o_gap}${o_swap}|${o_swap2}${o_gap}${o_fake}|${o_was} real"
 
+# A closes, --text only: a commit message holding one of these closes the issue once it reaches the default branch.
+# The words are GitLab's default list, which contains GitHub's and Gitea's; the optional colon is
+# GitHub's and Gitea's too, so a `fix:` type prefix counts when the reference comes right after it.
+ISSUE_CLOSE='(^|[^[:alnum:]_])(clos(e[sd]?|ing)|fix(e[sd]|ing)?|resolv(e[sd]?|ing)|implement(s|ed|ing)?)'
+ISSUE_CLOSE="${ISSUE_CLOSE}(:[[:space:]]*|[[:space:]]+)(issues?[[:space:]]+)?"
+# Before the `#`: a path (`owner/repo`) or punctuation only, so `C#12` is no reference.
+ISSUE_CLOSE="${ISSUE_CLOSE}(([^[:space:]]*/[^[:space:]]*|[^[:alnum:][:space:]]*)#|[^[:space:]]*/(issues|work_items)/)[0-9]+"
+
 # C rules.
 h1='住'
 h2='附近'
@@ -163,6 +172,7 @@ CAND2="${PASSA}"
 CAND3="${DECIMAL}|real (home|work|address|coordinate|name)|fictional|真實|虛構|${HOMEW}"
 CAND3="${CAND3}|${p_ssh}(ed25519|rsa|dss)[[:space:]]+AAAA|${p_ec}nistp|${p_md}:([0-9a-f]{2}:){15}"
 CAND4="${KEYMAT}|${ORIGIN}"
+if [ "$mode" = text ]; then CAND4="${CAND4}|${ISSUE_CLOSE}"; fi
 
 # ---- classification ----------------------------------------------------------------------
 # Shell patterns spell their letters out: bracket ranges in shell patterns follow the locale's collation.
@@ -280,6 +290,18 @@ classify() { # with invalid UTF-8 in the input, BSD grep stops matching a line a
   fi
 }
 
+closes_hit() { # --text only; with invalid UTF-8 in the input, also read bytes, as classify does
+  [ "$mode" = text ] || return 1
+  put "$1"
+  g -qaiE -e "$ISSUE_CLOSE" "$T/s" && return 0
+  [ "$badenc" -eq 1 ] || return 1
+  LC_ALL=C
+  g -qaiE -e "$ISSUE_CLOSE" "$T/s"
+  _c_rc=$?
+  LC_ALL=$LOC
+  return "$_c_rc"
+}
+
 is_cand() { put "$1"; g -qaiE -e "$CAND1" -e "$CAND2" -e "$CAND3" -e "$CAND4" "$T/s"; }
 
 # ---- self-test: one synthetic line per reason; any miss means grep or the locale is broken ----
@@ -300,6 +322,11 @@ x3='ssh-ed25519'
 expect A keymat "${x3} ${REP}"
 x4='was'
 expect A origin "${x4} real"
+x10='fix:'
+if [ "$mode" = text ]; then
+  is_cand "${x10} #12" || die "self-test: candidate filter missed the closes sample"
+  closes_hit "${x10} #12" || die "self-test: closes sample missed"
+fi
 x5='pass'
 expect C passassign "${x5}=v1"
 x6='25.'
@@ -410,6 +437,12 @@ while IFS= read -r rec || [ -n "$rec" ]; do
   s=${rec#*:}
   f=${names[$((num - 1))]}
   classify "$s"
+  # A row of its own: the line's secret or PII row, if any, still prints, so neither hides the other.
+  if closes_hit "$s"; then
+    na=$((na + 1))
+    printf 'A\tcloses\t%s\t%s\n' "$f" "$s" || die "cannot write output"
+    [ "$TIER" = B ] && continue
+  fi
   # A and C rows print whole: the hit can sit past column 400, and the judge and the user rule on what they see.
   # Only the cleared (B) list is cut, to keep minified lines from flooding it.
   case $TIER in

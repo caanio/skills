@@ -56,7 +56,8 @@ description: "Commit workflow: preview the commit, scan it for secrets and PII, 
      The one shorter form is the one Step 4's later-report rule allows, on its conditions.
      Commits a Step 7 sync rewrote through a conflict are scanned there.
    - An A row or a C row the judge did not clear puts the commit on the manual path,
-     and the user rules on it in the Step 4 reply, as Step 2 describes.
+     and the user rules on it in the Step 4 reply, as Step 2 describes;
+     a message scan's `closes` row is settled as Step 4 says first.
      A failed scan ends the run instead: Step 2 says how.
 
 7. **[NEVER VIOLATE] Commit message language follows the repo's own git log**:
@@ -94,7 +95,8 @@ and Step 7 deals with the remote before the push.
 2. Steps 2 and 4: the diff scan and the message scan are each clean: `exit: 0`,
    or `exit: 10` with the judge answering `safe` on every C row (Step 2).
    `exit: 20` or any judge answer but all-`safe` fails this condition;
-   on the message scan it puts the commit on the manual path at Step 4, before anything is committed.
+   on the message scan it puts the commit on the manual path at Step 4, before anything is committed
+   (after a `closes` row's rewrite, the rescan is the one judged).
    A failed scan, diff or message, ends the run as Step 2 says.
    The eye-read also finds nothing,
    and the preview's `--numstat` (Step 2) shows no binary file (a `-<TAB>-` line): a scan cannot read one.
@@ -242,7 +244,8 @@ bash "<skill dir>/scan.sh" --file "$(git rev-parse --path-format=absolute --git-
 
 It reads the diff's added lines and sorts every line that looks like a secret or personal data into one of three tiers:
 
-- **A** — a credential format, credentials inside a URL, key material, or a note tagging a value's origin. Always goes to the user.
+- **A** — a credential format, credentials inside a URL, key material, or a note tagging a value's origin. Always goes to the user,
+  except the reason `closes`, which only the message scan gives (a closing keyword before an issue reference): Step 4 settles it.
 - **C** — a keyword followed by a value, an assignment to `pass`/`passwd`/`pwd`, a number with 4+ decimals, a home or real-place word,
   a keyword beside an opaque string. Goes to the judge below.
 - **B** — every other flagged line: a keyword in prose, or followed by a variable or a placeholder. Cleared, counted only.
@@ -276,7 +279,7 @@ Every row `safe` → the C rows are cleared. Any `real` or `unsure`, a missing o
 puts the commit on the manual path with those rows and the judge's answers. No subagent available → the C rows go to the user.
 Show the judge's raw answer under the scan output.
 
-**Rows that stop the run are ruled on in the Step 4 reply**: every A row and every C row the judge did not clear,
+**Rows that stop the run are ruled on in the Step 4 reply**: every A row (a `closes` row apart: Step 4) and every C row the judge did not clear,
 from the diff scan and the message scan, and every eye-read finding (below), numbered together, each with its line.
 The reply follows Step 4's closing lines with action word `commit`; a hold leaves the real index untouched.
 Keep this question out of a choice dialog (such as Claude Code's `AskUserQuestion`):
@@ -316,9 +319,17 @@ a finding joins the stopping rows ruled on in the Step 4 reply.
   commit are invisible in the diff and must not appear in the message.
   Test: every claim in the message must be locatable in the preview diff.
 - Write the commit message per the Commit Message Quality Standard below, in the language decided in Step 3.
+  Name an issue as `Refs #<n>` or `for #<n>`.
 - **Scan the message** in text mode, trailers included, as two calls; its rows and a failure follow Step 2 (judge, Step 4 reply, end of run).
   A failed message scan reruns the message file's write first, then the scan.
   It takes no `--cleared-out`: its B lines show only in its `summary:` count.
+  A `closes` row means the host closes that issue once the commit reaches the default branch
+  (`Fix #<n>`, and a type prefix right before the reference: `fix: #<n> …`).
+  ⚠️ Observed in practice: a subject reading `docs: Fix #<n> review findings` closed the issue on push,
+  before its acceptance boxes were ticked or a closing comment written.
+  - The user, or the repo's written rules, asked for this commit to close that issue → keep the line.
+    The row is no stopping row: the scan's exit `20` still puts the commit on the manual path, and the Step 4 reply names the issue the commit will close.
+  - Otherwise → reword the line so it names the issue as `Refs #<n>` or `for #<n>`, then write and scan the message again.
 
   ```bash
   cat > "$(git rev-parse --path-format=absolute --git-path git-helper-message)" <<'GIT_HELPER_END'
