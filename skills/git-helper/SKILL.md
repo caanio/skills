@@ -33,8 +33,8 @@ description: "Commit workflow: preview the commit, scan it for secrets and PII, 
    - Analysis (Steps 0–4): use only commands that leave the real index and working tree untouched —
      `git status`, `git diff`, `git log` (Step 3), `git fetch` (Step 0),
      and these writes, each to its own file only: Step 2's preview commands (the preview index, the path file, the diff file),
-     Step 4's message heredoc (the message file), Step 2's scan run (the `--cleared-out` file)
-     and every scan run (`scan.sh`'s own temp directory).
+     Step 4's message heredoc (the message file), Step 2's scan run (the `--cleared-out` file),
+     every scan run (`scan.sh`'s own temp directory), the held list (its own section) and the loop file (Step 6).
    - Execution (Step 5): each command of the block is a Bash call of its own, never chained to another command or to a file edit.
      Step 7's sync, after its own go-ahead, is the one other execution (Core Rule 1 names its index writes).
 
@@ -43,18 +43,19 @@ description: "Commit workflow: preview the commit, scan it for secrets and PII, 
 4. **Message quality**: Follow the "Commit Message Quality Standard" section below.
 
 5. **Tag rule compliance in every draft**: Append a one-line "Rules applied" list to each draft
-   (on the Auto path, to the reply right after the commit) — which key rules it satisfies
+   (on the Auto path, to the commit's entry in Step 6's loop file) — which key rules it satisfies
    (type, ≤50 chars, imperative mood, why-only body, the scan's A/C/B counts with output shown,
    the judge's answer on C rows, the message scan, the eye-read) and how — this makes adherence visible, not assumed.
 
 6. **[NEVER VIOLATE] The secrets and personal-data (PII) scan runs and is shown on every commit**:
    - Run Step 2's scan on the preview diff before presenting any draft, and Step 4's scan on the message,
      whatever the diff's size or file names.
-   - Paste each command and its raw output, `summary:` line and exit included, even when clean;
+   - Paste each command and its raw output, `summary:` line and exit included, even when clean
+     (into the draft; on the Auto path, into the commit's loop-file entry);
      a one-line claim like "scan clean" without shown output does not satisfy this rule.
      The one shorter form is the one Step 4's later-report rule allows, on its conditions.
      Commits a Step 7 sync rewrote through a conflict are scanned there.
-   - An A row or a C row the judge did not clear puts the run on the manual path,
+   - An A row or a C row the judge did not clear puts the commit on the manual path,
      and the user rules on it in the Step 4 reply, as Step 2 describes.
      A failed scan ends the run instead: Step 2 says how.
 
@@ -72,13 +73,19 @@ description: "Commit workflow: preview the commit, scan it for secrets and PII, 
 
 The user's standing authorization to commit without stopping when nothing needs their eyes.
 It covers the commit alone: a commit stays on this machine, and the push always gets Step 7's draft and go-ahead.
-It holds while every condition below holds. The first condition that fails puts the run on the manual path
-from that step on, until this git-helper run ends; the manual path's one stop is the Step 4 reply.
+Every commit is judged afresh, whatever path the commits before it took: a run's first commit,
+and each commit made inside Step 6 (a fix commit, or the docs-only commit of a round with none).
+It holds while every condition below holds. The first condition that fails puts that commit alone on the manual path
+from that step on; the manual path's one stop is the Step 4 reply.
+A restart on the manual path (Step 5's tree-hash mismatch, `WORKTREE.md`'s restart rule) keeps that commit there.
 Neither path writes the real index before Step 5.
-It covers a run's first commit; a fix commit inside Step 6 takes the manual path.
+The remote fails no condition: with no upstream, a failed fetch or a branch behind its remote, the commit still goes ahead on its own,
+and Step 7 deals with the remote before the push.
 
-1. Step 1: list paths with `git status --porcelain --untracked-files=all`, one file per line.
-   Every path is one this session wrote with its own tool calls for this task.
+1. Step 1: list paths with `git status --porcelain --untracked-files=all`, one file per line,
+   leaving out `.scratch/held-edits.md` and every held-list file (below) this commit does not need.
+   Every path is one this session wrote with its own tool calls for this task;
+   for a commit made inside Step 6, a file whose every change passes condition 5 counts as one, so a path in doubt is decided at Step 2.
    Any of these fails the condition: a path staged before this run or since Step 1 (Step 4's staged list shows it), a partly staged `MM` path,
    an unmerged path (`U` in either status column, `AA` or `DD`), a `*.bak-*` file,
    a secret-looking name (`.env*`, `*.pem`, `*.p12`, `*.pfx`, `*.key`, `*.ppk`, `*.jks`, `*.kdbx`, `*.gpg`,
@@ -87,16 +94,36 @@ It covers a run's first commit; a fix commit inside Step 6 takes the manual path
 2. Steps 2 and 4: the diff scan and the message scan are each clean: `exit: 0`,
    or `exit: 10` with the judge answering `safe` on every C row (Step 2).
    `exit: 20` or any judge answer but all-`safe` fails this condition;
-   on the message scan it puts the run on the manual path at Step 4, before anything is committed.
+   on the message scan it puts the commit on the manual path at Step 4, before anything is committed.
    A failed scan, diff or message, ends the run as Step 2 says.
    The eye-read also finds nothing,
    and the preview's `--numstat` (Step 2) shows no binary file (a `-<TAB>-` line): a scan cannot read one.
    Core Rule 6 still applies: paste the commands and their raw output (Step 4's later-report rule applies).
 3. Step 3: the repo has commit history.
+4. Step 1: none of the commit's paths is on the held list (below).
+5. Step 2, for a commit made inside Step 6 only: every change in the preview diff is this session's own.
+   A commit made elsewhere skips this condition: another's change inside a file this session wrote does not stop it.
+   Read the preview diff hunk by hunk. A hunk fails when you cannot tell, or when it holds even one changed line that none of these accounts for;
+   a change with no hunk (such as a mode change, a rename, an empty file added or deleted) fails when you cannot tell, or when none of these accounts for it:
+   a tool call visible in context that wrote it; a subagent this session sent whose dispatch prompt asked for that change;
+   this session's continuation summary, recording that edit.
 
 On the auto path, Step 4 writes the block to every rule in it and skips only the draft display and its stop;
 Step 5 runs that block, every trailer included, with no go-ahead.
-The "Rules applied" line and `git log -1 --format='%h %s%n%n%b'` go in the reply right after the commit.
+The "Rules applied" line and `git log -1 --format='%h %s%n%n%b'` go in the commit's entry in the loop file (Step 6),
+which reaches the user in the reply that stops or closes the loop.
+
+## Held list
+
+An edit the user keeps out of a commit stays in the working tree as it is: a draft they hold, a stopping row they call real,
+a file they leave out, or their words to leave an edit uncommitted.
+Append one line per held edit to the file `git rev-parse --path-format=absolute --git-path held-edits.md` prints
+(outside every commit, one per worktree, readable by a later session):
+the file, the heading or function the edit sits under, and one clause on what it changes, never a scan row's value.
+When that write is refused, the list is `.scratch/held-edits.md` at the top of the same working tree, a file no commit takes.
+Step 1 reads both places before every commit; a draft whose commit takes a listed file points out the held edit.
+Take a line off once its edit is committed or gone from the file; when you cannot tell, it stays on.
+Delete a `.scratch/held-edits.md` left with no line.
 
 ## Workflow
 
@@ -114,7 +141,7 @@ The "Rules applied" line and `git log -1 --format='%h %s%n%n%b'` go in the reply
   (a rename gives both names), and this side's: here the commit's Step 1 paths, at Step 7 the unpushed commits'
   (`git diff --name-only --no-renames --no-relative --ignore-submodules=none @{u}...HEAD`). The lists are for matching, not for the reply.
   After Step 1, any likely conflicts go in one **overlap line**:
-  in the Step 4 reply, or on the Auto path in the reply after the commit. None → no overlap line.
+  in the Step 4 reply, or on the Auto path in the commit's loop-file entry. None → no overlap line.
 - **Fetch unreachable** (offline / LAN-only remote) → say so in one line, note ahead/behind info is stale, and go on:
   the commit stays on this machine, and the push waits for Step 7's go-ahead either way. Report the fetch result in every run, reachable or not.
 - **Detached HEAD or a rebase in progress** (`## HEAD (no branch)`) → say so in one line and end the run:
@@ -133,7 +160,8 @@ The "Rules applied" line and `git log -1 --format='%h %s%n%n%b'` go in the reply
 - **Merge in progress** (`git rev-parse -q --verify MERGE_HEAD` prints a hash) → say so in one line and end the run;
   the user concludes or aborts the merge first. The commit here would conclude it holding only this step's paths:
   the other side's remaining changes are lost while the history says they were merged, and `write-tree` still matches.
-- Run `git status --porcelain --untracked-files=all`.
+- Run `git status --porcelain --untracked-files=all`, and read the held list in both its places,
+  dropping each line the Held list section says to take off.
 - Pick the paths this commit should hold, copied as porcelain prints them (Core Rule 1).
   Every other path already staged is marked for unstaging.
   A partly staged path (`MM`) is committed whole; mark it so the user can drop it.
@@ -155,7 +183,7 @@ Build the commit in a preview index: HEAD plus exactly the Step 1 paths.
 The scans then read what the commit will hold, while the real index, partial staging included, stays as the user left it.
 Run these in one Bash call and keep the printed tree hash for Step 5.
 A `fatal:` line, or no tree hash, means the preview is wrong and its scans read nothing:
-fix the cause and rebuild it before Step 4, on either path, unless the path check below ends the run; a failed preview never drops the run to the manual path on its own.
+fix the cause and rebuild it before Step 4, on either path, unless the path check below ends the run; a failed preview never drops the commit to the manual path on its own.
 
 ```bash
 F="$(git rev-parse --path-format=absolute --git-path git-helper-paths)"
@@ -231,7 +259,7 @@ and asks for exactly one row per line, `<n>: safe|real|unsure`, and nothing else
 - Anything else may be `safe`: a variable, a function call, an environment-variable read, a single decimal measurement, prose.
 
 Every row `safe` → the C rows are cleared. Any `real` or `unsure`, a missing or extra row, a timeout or an error
-puts the run on the manual path with those rows and the judge's answers. No subagent available → the C rows go to the user.
+puts the commit on the manual path with those rows and the judge's answers. No subagent available → the C rows go to the user.
 Show the judge's raw answer under the scan output.
 
 **Rows that stop the run are ruled on in the Step 4 reply**: every A row and every C row the judge did not clear,
@@ -319,10 +347,10 @@ a finding joins the stopping rows ruled on in the Step 4 reply.
   (`D`, written like any other line; a name-swap deletion follows Core Rule 1); `git add` stages both removals.
   What the user approves is exactly what lands in the log, until a Step 7 sync replays it.
   The push gets its own block in Step 7, after Step 6's review loop.
-- **The reply is the run's one stop**: Step 0's fetch result and the overlap line when there is one, Step 1's list with any dropped path,
+- **The reply is the commit's one stop**: Step 0's fetch result and the overlap line when there is one, Step 1's list with any dropped path and any held edit in its files,
   the diff scan and the message scan shown as Step 2 says with the judge's answer and any stopping rows numbered, Step 3's verdict, then the block,
   and the closing lines below.
-- **Closing lines and replies** — every stop this skill makes: this commit draft (Step 6 fix commits included), Step 7's pull offer,
+- **Closing lines and replies** — every stop this skill makes: this commit draft (one made inside Step 6 included, when it left the Auto path), Step 7's pull offer,
   Step 7's ruling on a sync's stopping rows, and the push draft.
   Step 7's ruling counts as a draft here, and running it means letting the run go on.
   The draft closes with two lines: a recommendation line, `👉 **Recommended: <run or hold>** — <one-clause reason>`,
@@ -331,24 +359,27 @@ a finding joins the stopping rows ruled on in the Step 4 reply.
     `proceed` is the action word of Step 7's ruling;
   - `ok` takes the recommendation: it runs the draft when the line recommends running it, and holds when the line recommends holding;
   - `no` holds; the replies line says what a hold leaves as it is.
+  Where Step 6 puts a draft and a question in one reply, Step 6 says how these words are numbered and what a bare one does.
   Any other reply runs nothing: one asking for a change gets a new draft, anything else gets the same draft asked again with its closing lines.
   A draft that went out without the recommendation line gets no run from `ok`: send it again with the line.
   A draft listing stopping rows (Step 2's, or Step 7's post-sync scan) recommends holding:
   its action word accepts every listed row as harmless and then runs the draft,
-  while `ok`, `no` or naming a row as real ends the run; its replies line says both. Otherwise the recommendation is to run, unless the user said earlier to hold this step.
+  while `ok`, `no` or naming a row as real holds the draft and ends the run (inside Step 6, that commit alone); its replies line says both. Otherwise the recommendation is to run, unless the user said earlier to hold this step.
   The user's go-ahead, wherever this skill names one, is a reply that runs the draft under these rules.
-- **A later report shows what changed.** From the task's second commit on (Step 6 fix commits included),
+  A held commit draft puts its edits on the held list. Inside Step 6 it ends that commit alone, stopping rows or not:
+  a fix in it counts as decided not to fix, and the loop goes on.
+- **A later report shows what changed.** From the task's second commit on (those made inside Step 6 included),
   the report opens with the commit's number in the task and the one it is compared with
   (`Commit 3 of this task — showing what changed since commit 2`), then:
   - the fetch result and Step 3's verdict, when unchanged, share one line carrying their values
     (`Unchanged: fetch up to date with origin/main · language English`); a run that skipped Step 0 (a Step 6 fix commit) writes `fetch: not re-run`;
-  - a scan that exits `0` and whose command matches the one last shown in full in this conversation shows its name, `summary:` line and exit alone
+  - a scan that exits `0` and whose command matches the one last shown in full in this conversation or its loop file shows its name, `summary:` line and exit alone
     (`Scan: summary: A=0 C=0 B=2 · exit: 0 (command unchanged)`); the message scan follows the same rule
     (`Message scan: summary: A=0 C=0 B=0 · exit: 0 (command unchanged)`); with no such command in view, the scan shows in full;
   - a scan with an A or C row, or a failure, shows its command and raw output in full, and the judge's answer, as Step 2 says.
 
   Step 1's list, the overlap line, the block and the "Rules applied" line show in full: the list and the block are what the go-ahead approves.
-  On the Auto path, the reply after the commit applies this rule to what it shows.
+  On the Auto path, the commit's loop-file entry applies this rule to what it holds.
 
 **Example output:**
 ```
@@ -408,7 +439,7 @@ Reply "commit" to run it, "ok" to follow the recommendation above, "no" to end h
 ### 5. Execute Commit
 
 On the Auto path, run the Step 4 block now. Otherwise, only after the user answers the Step 4 reply
-with a reply that runs it (Step 4's closing lines: `commit`, or `ok` under a recommendation to commit),
+with a reply that runs it (Step 4's closing lines: `commit`, or `ok` under a recommendation to commit, numbered or not),
 run the block unchanged via the **Bash tool**, one command per call, in order.
 
 `git write-tree` printing anything other than Step 2's tree hash means the files changed after the preview:
@@ -419,7 +450,7 @@ One go-ahead covers every command in the block. A command that would differ from
 block in any character — a reworded line, an added trailer — needs a new draft
 and a new go-ahead. A failed commit ends the run: report the error to the user.
 A commit a hook or the harness denies is a failed commit too, except one a harness refuses for its form: that follows `WORKTREE.md`'s restart rule.
-Step 6 follows every successful commit, push requested or not.
+After a successful commit, take the held-list lines it settled off the list; then Step 6 follows, push requested or not.
 
 ### 6. Review Loop (after every commit)
 
@@ -438,16 +469,33 @@ the commit, it would leave no point at which these reviews can run.
   reaches the same done condition and relies on the same facts and pointers; one that fails this test is not minor.
   A finding about security, personal data or a fact that has no traceable source and is not marked unconfirmed
   is never minor, however small the edit.
-- Fixes decided on in a round → make them and commit them as new commits through Steps 1–5
-  (one draft and one go-ahead, Step 4's single stop). These commits stay inside this Step 6:
+- Fixes decided on in a round → make them, verify them, and commit them as new commits through Steps 1–5,
+  on the Auto path while its conditions hold; a commit that fails one takes Step 4's draft and go-ahead, that commit alone.
+  These commits stay inside this Step 6: once each has landed or been held, in that same turn,
   run the next round with `<from>` = the previous round's HEAD, so it reviews the fix commits alone.
+  A round that made no commit starts no next round; the close condition below decides.
+- **Loop file.** Keep one file per loop, `review-loop-<base>.md` (`<base>` = the first round's `<from>` as a short hash),
+  in the session's scratch directory, else the system temp directory, never in the repo.
+  Its first line holds the repo path, the branch and that base; with the base no longer in context,
+  take the newest `review-loop-*.md` whose first line names this repo and branch.
+  Append as they happen: each round's report, and one entry for every commit since the base, the one that started the loop included —
+  its hash and subject, then `drafted` when the user saw its draft, else its Auto path report
+  (what the Step 4 reply would show apart from the block and the closing lines, plus what the Auto path section adds).
+  The reply that closes the loop carries the whole file. Just before it, run `git log --format='%h %s' <base>..HEAD --not --remotes`
+  and name every commit there that has no entry as missing its report, with its `git show --stat`.
+  A reply that stops the loop earlier carries what the file gained since the last reply that carried any of it.
+  Both name the files on the held list. A reply that only waits on a background reviewer or verifier is no stop and carries none of this.
 - At the end of each round, decide its judgment calls yourself, each by your own recommendation,
   except those in the classes of the next bullet.
   The round's report lists every call with its choice and a one-clause reason, so the user can reverse one.
   A call to fix joins that round's fixes; a call not to fix goes to the project's issue tracker
   when it is still a real problem the change leaves (an online one only after the user oks the exact command). Minor items are listed.
 - Ask the user, naming the class, only when the handling of a finding falls in one of these
-  or at the third-failure stop below; the round waits for the answer and the loop goes on from it:
+  or at the third-failure stop below. Such a round first commits the fixes the answer cannot change, then asks;
+  after the answer, commit the fixes it settles and go on as after any commit made in the loop.
+  When one of the first fixes needs its draft, that draft and the question share one reply as numbered questions,
+  each answered by its number and reply word or option (`1commit 2A`, `1ok 2A`, `1no 2A`); a bare `ok` takes every recommendation,
+  a bare `commit` or `no` answers the draft alone, and a number left unanswered is asked again. The classes:
   (a) what the user's own rule or policy meant — the finding fits two readings of the user's intent
   that the text, the conversation and the repo's docs cannot settle, and the fix picks one;
   or it asks to undo an earlier round's fix (a finding that repairs one is no such call);
@@ -464,7 +512,8 @@ the commit, it would leave no point at which these reviews can run.
   A closed item leaves the list; an opened ticket gets one entry, placed by priority, carrying what it is
   and the path to the ticket (its file or link);
   tickets of one feature share one entry.
-- The loop closes on a round with no fix decided on and no ask to the user open (a pending go-ahead for an online ticket does not hold it).
+- The loop closes on a round that made no commit, once every fix it decided on is done and no ask to the user is open
+  (a pending go-ahead for an online ticket does not hold it).
   A round whose findings are all minor lists them and closes, as does a round that only re-raises a finding
   an earlier round decided not to fix, over text that has not changed since.
   A finding re-raised after a decision to fix means the fix failed: after the second failure of one finding,
@@ -474,7 +523,7 @@ the commit, it would leave no point at which these reviews can run.
   `echo 'review-skip: <review> — <reason>'`, sent again every round:
   a tool call is kept verbatim in the session record, so a later check of that record finds the skip;
   reply text between tool calls may be stored rewritten.
-- The project uses no committed-diff review → say so in one line and go to Step 7.
+- The project uses no committed-diff review → say so in one line and go to Step 7, whose first reply carries the loop file.
   A review you are required to run counts as one the project uses; skip it only with the echo above.
 
 ### 7. Push
@@ -507,6 +556,8 @@ a rebase that conflicts keeps it there until `git rebase --continue` or `--abort
    a hold ending the run with the commits unpushed;
    a scan that still fails ends the run with the commits unpushed),
    then Step 6's loop with the first round's `<from>` = `@{u}`, overriding Step 6's own first-round base since every replayed commit is new.
+   Below its first line the new loop file takes over the entries of every replayed commit, from whichever earlier loop file of this branch holds them,
+   each with the new hash written beside the old one.
    Once the loop closes, start Sync first again.
 
 Then read the HEAD hash (`git rev-parse HEAD`), draft the exact

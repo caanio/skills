@@ -54,7 +54,9 @@ When `<top>` itself holds the letters `git` (a worktree named `git-helper-…`),
 can be refused as naming git twice. Unless `<top>` is a second repo (**A commit in a second repo** below), leave `-C <top>` out of every form below and run it from `<top>`.
 Before running without `-C`, check that `pwd` prints `<top>`; a session elsewhere runs `cd <top>` as its own call before these forms,
 since the path files' entries resolve from the working directory.
-One `<tmp>` serves the whole run, a restart at Step 1 and a Step 6 fix commit included; **Run end** below removes it.
+One `<tmp>` serves the whole run, a restart at Step 1 and every commit inside Step 6 included; **Run end** below removes it.
+The held list and the loop file outlive the run, so they stay out of `<tmp>`: copy the path that
+`git rev-parse --path-format=absolute --git-path held-edits.md` prints, a call of its own, into the commands that read and write the held list.
 
 **Commands handed to the user.** Every git command a reply gives the user to run by hand (such as the two in Step 2's path check)
 carries the literal `-C <top>`, a plain `git commit` and a `<top>` holding `git` included, and names files top-level-relative
@@ -142,7 +144,7 @@ a `cd` out of the session's worktree does not last to the next call, so without 
 When the harness refuses `-C <top>` itself, no other form is left, so end the run in place of the restart rule:
 say which commands ran, and that this commit needs a session opened in that repo.
 
-**Run end.** The run ends when the user answers a draft or offer with a hold; after a push that succeeded or failed,
+**Run end.** The run ends when the user answers a draft or offer with a hold, a commit draft inside Step 6 excepted; after a push that succeeded or failed,
 except one `SKILL.md` Step 7 sends back to Sync first; and wherever else `SKILL.md` ends it.
 There, before the reply that closes the run, remove `<tmp>` in a call of its own, by the literal path this run's `mktemp` printed:
 
