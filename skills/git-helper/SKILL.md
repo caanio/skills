@@ -31,7 +31,7 @@ description: "Commit workflow: preview the commit, scan it for secrets and PII, 
 
 2. **Separate analysis from execution**:
    - Analysis (Steps 0–4): use only commands that leave the real index and working tree untouched —
-     `git status`, `git diff`, `git log` (Step 3), `git fetch` (Step 0),
+     `git status`, `git diff`, `git log` (Step 3), `git fetch` and `git ls-remote` (Step 0),
      and these writes, each to its own file only: Step 2's preview commands (the preview index, the path file, the diff file),
      Step 4's message heredoc (the message file), Step 2's scan run (the `--cleared-out` file),
      every scan run (`scan.sh`'s own temp directory), the held list (its own section) and the loop file (Step 6).
@@ -79,7 +79,7 @@ It holds while every condition below holds. The first condition that fails puts 
 from that step on; the manual path's one stop is the Step 4 reply.
 A restart on the manual path (Step 5's tree-hash mismatch, `WORKTREE.md`'s restart rule) keeps that commit there.
 Neither path writes the real index before Step 5.
-The remote fails no condition: with no upstream, a failed fetch or a branch behind its remote, the commit still goes ahead on its own,
+The remote fails no condition: with no upstream, an upstream gone from the remote, a failed fetch or a branch behind its remote, the commit still goes ahead on its own,
 and Step 7 deals with the remote before the push.
 
 1. Step 1: list paths with `git status --porcelain --untracked-files=all`, one file per line,
@@ -134,6 +134,17 @@ Delete a `.scratch/held-edits.md` left with no line.
   A harness refusing a command for its form mid-run switches the run to `WORKTREE.md` from that command on;
   a refusal at Step 5 follows `WORKTREE.md`'s restart rule before anything else runs.
 - Run `git fetch` (short timeout, e.g. `GIT_SSH_COMMAND="ssh -o ConnectTimeout=5 -o BatchMode=yes" git fetch`), then `git status -sb`.
+- **Upstream check.** When the status line names an upstream (`## main...origin/main`, whatever follows it),
+  ask the remote whether that branch exists, after a failed fetch too: a plain fetch keeps the local ref of a deleted branch, and the status line goes on counting from it;
+  in a single-branch clone, or once `topic/x` replaced `topic`, the deletion itself makes the fetch fail.
+  Run `git ls-remote --exit-code --heads <remote> <ref>` with the fetch's timeout prefix,
+  `<remote>` and `<ref>` copied whole from `git config branch.<local>.remote` and `git config branch.<local>.merge`
+  (a `<ref>` cut to `main` also matches a branch `x/main`).
+  Exit `2` → **Upstream gone**, whatever the fetch did. Exit `0` after a fetch that succeeded → the upstream is live: **Behind remote** when the status line shows `behind`, else go on to Step 1.
+  Anything else → **Fetch unreachable**.
+- **Upstream gone** (the remote answers and has no such branch: deleted, or never pushed) → say so in one line, naming the branch.
+  The status line's counts and `@{u}` describe a branch that is not there, so report no ahead/behind and look for no likely conflicts.
+  Go on to Step 1; Step 7's draft says the push creates the branch.
 - **Behind remote** → report the behind count (`behind N` inside the brackets of `git status -sb`'s first line, `[ahead M, behind N]` when both) with the fetch result; go on, and Step 7 syncs before the push.
   A sync here replays the same local commits through the same conflicts, only earlier,
   and the push cannot land until the branch holds the upstream, so the sync waits for Step 7.
@@ -142,14 +153,14 @@ Delete a `.scratch/held-edits.md` left with no line.
   (`git diff --name-only --no-renames --no-relative --ignore-submodules=none @{u}...HEAD`). The lists are for matching, not for the reply.
   After Step 1, any likely conflicts go in one **overlap line**:
   in the Step 4 reply, or on the Auto path in the commit's loop-file entry. None → no overlap line.
-- **Fetch unreachable** (offline / LAN-only remote) → say so in one line, note ahead/behind info is stale, and go on:
+- **Fetch unreachable** (offline / LAN-only remote, or a fetch that failed for another reason; it stands in for **Behind remote**) → say so in one line, note ahead/behind info is stale, and go on:
   the commit stays on this machine, and the push waits for Step 7's go-ahead either way. Report the fetch result in every run, reachable or not.
-- **Detached HEAD or a rebase in progress** (`## HEAD (no branch)`) → say so in one line and end the run:
+- **Detached HEAD or a rebase in progress** (`## HEAD (no branch)`) → say so in one line and end the run, whatever the fetch did:
   a commit there belongs to no branch, and Step 7 has no branch name to push it to.
   A Step 7 sync held at its item 2 resumes there once the conflict is resolved.
 - **No upstream** (`git status -sb` names a branch with no `...<remote>/<branch>` after it: `## main`, or `## No commits yet on main`;
   `git fetch` still exits 0, even with no remote) → say so in one line:
-  there is no ahead/behind to read and nothing to pull. Go on to Step 1; Step 7 names where its push target comes from.
+  there is no ahead/behind to read and nothing to pull. After a failed fetch, say **Fetch unreachable**'s line too. Go on to Step 1; Step 7 names where its push target comes from.
 - Record the **base** for Step 6 and show it: the base the user names;
   otherwise, on this task's first run, `git rev-parse --short HEAD`.
   Later runs in the same task use the newer of two HEADs: the one the previous Step 6 round reviewed up to,
@@ -244,6 +255,9 @@ A scan that still fails ends the run with the real index untouched: the reply sh
 since a go-ahead there would commit a diff nobody scanned.
 Show the output as printed — every A and C row, the `summary:` line, the exit —
 and name the `--cleared-out` file, where the B lines are.
+Wherever a scan result shows B above 0, add your own note after that result saying what the count means,
+worded in the reply's language; in English: `B=2: cleared by rule, nothing to check`.
+A B line the eye-read below flags becomes a stopping row, and the note then names that row: `B=13: row 2 below needs your ruling, the other 12 cleared by rule`.
 
 **Judge (exit 10).** Hand the C rows, numbered, each with its reason and line and nothing else from the diff,
 to a fresh-context subagent on the lowest-cost model and effort level that is enough for this policy.
@@ -373,8 +387,8 @@ a finding joins the stopping rows ruled on in the Step 4 reply.
   (`Commit 3 of this task — showing what changed since commit 2`), then:
   - the fetch result and Step 3's verdict, when unchanged, share one line carrying their values
     (`Unchanged: fetch up to date with origin/main · language English`); a run that skipped Step 0 (a Step 6 fix commit) writes `fetch: not re-run`;
-  - a scan that exits `0` and whose command matches the one last shown in full in this conversation or its loop file shows its name, `summary:` line and exit alone
-    (`Scan: summary: A=0 C=0 B=2 · exit: 0 (command unchanged)`); the message scan follows the same rule
+  - a scan that exits `0` and whose command matches the one last shown in full in this conversation or its loop file shows only its name, `summary:` line, exit and Step 2's B note
+    (`Scan: summary: A=0 C=0 B=2 · exit: 0 (command unchanged)`, then `B=2: cleared by rule, nothing to check`); the message scan follows the same rule
     (`Message scan: summary: A=0 C=0 B=0 · exit: 0 (command unchanged)`); with no such command in view, the scan shows in full;
   - a scan with an A or C row, or a failure, shows its command and raw output in full, and the judge's answer, as Step 2 says.
 
@@ -395,6 +409,7 @@ C	decimal	src/core/database.py	RETRY_BACKOFF = 1.25000
 summary: A=0 C=1 B=2
 exit: 10
 B lines: <cleared file>
+B=2: cleared by rule, nothing to check
 Judge: 1: safe → C rows cleared
 Message scan: <command>
 summary: A=0 C=0 B=0
@@ -429,7 +444,7 @@ EOF
 )"
 
 Rules applied: type=feat · subject 35 chars · imperative mood ·
-why-only body · scan: A=0, C=1 cleared by the judge, B=2 (output above) · message scan clean ·
+why-only body · scan: A=0, C=1 cleared by the judge, B=2 cleared by rule (output above) · message scan clean ·
 every added line read for names/IDs
 
 👉 **Recommended: commit** — the scans cleared and every path belongs to this change
@@ -528,8 +543,9 @@ the commit, it would leave no point at which these reviews can run.
 
 ### 7. Push
 
-**Sync first.** Once the loop closes, run Step 0's fetch and `git status -sb`.
-No upstream → go to the draft. Fetch unreachable → say so; the draft follows, marked as possibly rejected.
+**Sync first.** Once the loop closes, run Step 0's fetch, `git status -sb` and upstream check.
+No upstream, or upstream gone → go to the draft. Fetch unreachable → say so; the draft follows, marked as possibly rejected
+and as creating the branch again if it was deleted from the remote.
 Behind → name the likely conflicts (Step 0 defines them; both lists computed after this fetch),
 then offer `git pull --rebase --autostash` and stop:
 a pinned push from a branch behind its upstream is rejected as non-fast-forward.
@@ -572,12 +588,19 @@ and the unpinned `git push <remote> <branch>` sent both; the second commit reach
 Set the draft apart so it cannot be skimmed past:
 a heading carrying the number of commits in the list below,
 every commit the push sends (`git log --format='%h %s' @{u}..<hash>`;
-with no upstream, `git log --format='%h %s' <hash> --not --remotes`),
+with no upstream, `git log --format='%h %s' <hash> --not --remotes`;
+with the upstream gone, or a status line ending `[gone]`, `git log --format='%h %s' <hash> --not --exclude=<remote>/<branch> --exclude=<remote>/HEAD --remotes`,
+since the ref a deleted branch left behind, which `<remote>/HEAD` can point at, hides commits the push sends again),
+with the upstream gone, the **gone line** (below) above the push line,
 the push line in its own code block,
 and Step 4's closing lines, action word `push`, the replies line in bold (a hold leaves the commits unpushed).
-Run it unchanged via the **Bash tool**; any other push needs a new draft and a new go-ahead,
+The gone line says that the remote has no branch `<branch>` and this push creates it (again, if it was deleted),
+and that the remote refuses the push if it holds a branch whose name nests with `<branch>`: `a` and `a/b` cannot both exist.
+After a failed fetch it also says that the list may hold commits another remote branch already has.
+Run the push line unchanged via the **Bash tool**; any other push needs a new draft and a new go-ahead,
 since a commit's go-ahead, where one was given, never covers the push.
-A push rejected because the upstream moved after the sync (`non-fast-forward` or `fetch first`) starts Sync first again.
+A push rejected because the upstream moved after the sync (`non-fast-forward` or `fetch first`) starts Sync first again;
+any other rejection ends the run with the commits unpushed: report git's error.
 A push requested later, in a run with nothing to commit, starts here,
 after one Step 6 round over the commits not yet reviewed.
 

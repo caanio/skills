@@ -30,6 +30,7 @@ Claude Code 2.1.355 (2026-12-22) still refuses the shared `.git` index and accep
 `core.hooksPath` was not retried. Use the forms below whatever the version.
 
 Accepted: one git command per call with literal absolute paths, `GIT_INDEX_FILE` outside `.git` included;
+`git ls-remote --exit-code --heads <remote> <ref>` and the `git config` lookups before it (2026-12-23);
 `git pull --rebase --autostash`, the `HEAD...@{u}` / `@{u}...HEAD` diffs, `git rev-parse 'stash@{0}'`
 and `git stash list --format='%gd %H %gs'`, as `SKILL.md` writes them;
 `git commit -m "$(cat <<'EOF' … EOF)"`, its message mentioning git included; a quoted heredoc writing a file;
@@ -63,8 +64,9 @@ carries the literal `-C <top>`, a plain `git commit` and a `<top>` holding `git`
 (`git status -sb` prints them relative to the working directory):
 the user's shell may stand in the main checkout or another repo, and no harness check applies there.
 
-**Step 0.** Plain `git fetch`, with the tool call's own timeout (about 20 s) in place of `ConnectTimeout`;
-a timeout reads as "fetch unreachable".
+**Step 0.** Plain `git fetch` and plain `git ls-remote`, each with the tool call's own timeout (about 20 s) in place of `ConnectTimeout`;
+the two `git config` lookups are calls of their own, their output copied into the `ls-remote`.
+A fetch that times out is a failed fetch, so the upstream check still runs; an `ls-remote` that times out counts as an exit other than `0` or `2`.
 
 **Step 2 preview.** One call per command, in order:
 
