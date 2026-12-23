@@ -15,10 +15,10 @@ The gate between "I think it works" and "it is done".
   your commit-workflow skill, entirely. This skill only governs what must
   happen **before** a commit.
 - *The mechanics of a thorough code review* (a multi-axis check, severity
-  labels, a real checklist) → your code-review skill, entirely — this
-  collection doesn't ship one (e.g. a built-in `/code-review` that forks a
-  fresh context, or any review agent you dispatch with only the diff). The
-  Code row below is the one place that says what to do when none is installed.
+  labels, a real checklist) → your code-review skill, entirely (e.g. a
+  built-in `/code-review` that forks a fresh context, or any review agent
+  you dispatch with only the diff). The Code row below is the one place
+  that says what to do when none is installed.
 - *Security review of code crossing a trust boundary* → your security skill,
   entirely — this collection doesn't ship one (e.g. `security-and-hardening`
   while writing it; a built-in `/security-review` of the committed diff in
@@ -257,8 +257,8 @@ inside it always looks like bad luck.
    *Done when*: the reply shows `handover`'s report or that skip line,
    before any commit is drafted, and the same turn then carries on into
    the commit step (`git-helper`) when a commit is next: the report or
-   skip line is a mid-turn line, and the commit draft is where the turn
-   ends.
+   skip line is a mid-turn line, and the turn ends only where the commit
+   step itself stops.
    ⚠️ Finishing step 5 has rolled straight into drafting the commit —
    the reason the done-when above requires the report or skip line in
    the reply. The opposite slip is recorded too: in three wrap-ups the

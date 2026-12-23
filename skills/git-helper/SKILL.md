@@ -286,9 +286,9 @@ Keep this question out of a choice dialog (such as Claude Code's `AskUserQuestio
 the dialog covers the text above it, so the user would rule on rows they never saw.
 
 **Accepted gaps.** A value with no keyword beside it — a custom header's value, `curl -u <user>:<value>`,
-a constant whose name is outside the keyword list — passes the scan unflagged, as it did before the tiers.
+a constant whose name is outside the keyword list — passes the scan unflagged.
 A keyword followed by a word with no `=` or `:` that is shorter than 8 characters or holds no digit
-(`password hunter2`, `password correcthorse`) reads as B; the previous scan stopped on it.
+(`password hunter2`, `password correcthorse`) reads as B.
 So does a bare origin word with no swap word beside it (`fictional`, `真實`, `虛構`),
 and a number with 4+ decimals past a line's 400th character (minified data).
 Email addresses, private domains, LAN IPs, phone numbers, SHA256 fingerprints and ID numbers have no pattern in the scan;
