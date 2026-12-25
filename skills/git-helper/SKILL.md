@@ -515,6 +515,7 @@ the commit, it would leave no point at which these reviews can run.
 - At the end of each round, decide its judgment calls yourself, each by your own recommendation,
   except those in the classes of the next bullet.
   The round's report lists every call with its choice and a one-clause reason, so the user can reverse one.
+  It also names everything a fix deletes or moves out of the file, and what stops working.
   A call to fix joins that round's fixes; a call not to fix goes to the project's issue tracker
   when it is still a real problem the change leaves (an online one only after the user oks the exact command). Minor items are listed.
 - Ask the user, naming the class, only when the handling of a finding falls in one of these
@@ -525,11 +526,15 @@ the commit, it would leave no point at which these reviews can run.
   a bare `commit` or `no` answers the draft alone, and a number left unanswered is asked again. The classes:
   (a) what the user's own rule or policy meant — the finding fits two readings of the user's intent
   that the text, the conversation and the repo's docs cannot settle, and the fix picks one;
-  or it asks to undo an earlier round's fix (a finding that repairs one is no such call);
+  or it asks to undo an earlier round's fix (a finding that repairs one, or a reshape below, is no such call);
   (b) what a public repo shows — a private repo's name, a license, how much personal data or of the user's own environment it may carry;
   (c) which model or tool authors or reviews;
   (d) applying a change to something live (production, a running service) beyond the files the commit holds;
-  (e) a fix that is itself destructive or outward beyond editing the commit's files — data git cannot restore, something sent out.
+  (e) a fix that is itself destructive or outward beyond editing the commit's files — data git cannot restore, something sent out;
+  (f) leaving a security, correctness or data-loss defect in the loop's range unfixed, with a next-steps item or without.
+  Fixed means its harm can no longer happen, by a repair or by deleting the passage; taking out a leaky check while what it guarded stays open is no fix.
+  A correctness defect gives a wrong result in a case its real use reaches, and calling a defect a tradeoff does not take it out of this class.
+  Only the user's answer to leave it, or the user's hold on its fix commit, settles it for the rest of the loop.
 - Each ticket a round opens and each item a fix commit closes reach the project's next-steps list
   that same round, inside that round's fix commit; a round with no fix commit puts them in a docs-only commit of its own,
   reviewed as one more round before the push.
@@ -546,6 +551,20 @@ the commit, it would leave no point at which these reviews can run.
   A finding re-raised after a decision to fix means the fix failed: after the second failure of one finding,
   change the approach instead of trying another variant; after the third, hold the loop and bring the user
   what each attempt tried and the assumption in doubt. The loop goes on from the user's answer.
+- Once a fix is decided, search everything the loop's range (its first round's `<from>` to HEAD) added or changed
+  for the same kind of defect, and fix every instance in that round,
+  except one whose fix falls in an Ask class or that an earlier decision not to fix covers.
+- From round 3 on, before making a round's fixes, list the passages that the fix commits of two or more earlier rounds changed;
+  a passage is the smallest unit holding the defect (a sentence together with the sentences that qualify it, a table row, a function),
+  version lines and the task's own next-steps entry aside.
+  A fix there that would add a condition, exception or special case **reshapes** the passage instead:
+  merge it into one clause or code path, delete it, or take it out of the file and record what it covered as a next-steps item
+  (an online ticket only after the user oks the exact command; until then the round's report holds its draft).
+  Every other fix there (a corrected value, path, name or operator; an added step or test case; deleting what carries a class (f) defect) stays an ordinary fix,
+  as does, in code, a missing check that its spec, signature or tests required before this round.
+  A reshape removes only text the loop's range added, and drops no requirement of the user,
+  a spec or a project rule; it merges or rewrites any other passage in place.
+  After a reshape, confirm that every defect this loop fixed in that passage is still fixed.
 - A review the change's scope doesn't reach, or one not installed, is skipped with its own Bash call before the push,
   `echo 'review-skip: <review> — <reason>'`, sent again every round:
   a tool call is kept verbatim in the session record, so a later check of that record finds the skip;
