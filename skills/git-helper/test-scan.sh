@@ -1,5 +1,5 @@
 #!/bin/bash
-# test-scan.sh 1.1.1 — tests for scan.sh; needs bash, grep and the POSIX tools scan.sh itself uses.
+# test-scan.sh 1.1.2 — tests for scan.sh; needs bash, grep and the POSIX tools scan.sh itself uses.
 # Usage: bash test-scan.sh    (exit 0 = every case passed)
 # Every sample that should hit is assembled at run time from pieces, so this file scanned by
 # scan.sh holds no line that reads as a credential.
@@ -187,6 +187,77 @@ one_line B cleared "real worktree" "a real worktree run"
 one_line B cleared "auth scheme then a plain word" "use basic authentication here"
 one_line B cleared "bearer then plain words" "Bearer tokens are passed along"
 one_line none cleared "no candidate at all" "hello world"
+
+# ---- a value beside a token count or a dated folder reaches the judge or the user ----
+tk='token'
+n5='53,559'
+v10='Zq81mmxx'
+one_line C kw-value "count, then a mixed value" "$n5 $tk = 10$v10"
+one_line C kw-value "count, then a sum opening a mixed value" "$n5 $tk = 12+$v10/Qw"
+one_line C kw-value "count, then a hyphenated value" "$n5 $tk = 12-$v10"
+one_line C kw-value "count, then a bare 8-digit value" "$n5 $tk = 48291377"
+one_line C kw-value "count, then a bare PIN" "$n5 $tk = 4829"
+one_line C kw-value "count, then a quoted value" "$n5 $tk: \"$v10\""
+one_line C kw-value "count and a real value on one line" "$n5 $tk = 10 個,$tk = $v10"
+one_line C kw-value "count and a real value of another keyword" "$n5 $tk = 10 個, password = $v10"
+one_line C kw-value "count phrase repeated as a value prefix" "1,000 $tk = 5 個 1,000 $tk = 5$v10"
+rep x 420
+one_line C kw-value "count first, value past column 400" "$n5 $tk = 10 個 ${REP} $tk = $v10"
+one_line C kw-value "an identifier before the assignment" "$n5 api_$tk = 10 個"
+one_line C kw-value "no count before the keyword" "$tk = 482913"
+one_line C kw-value "no count before the keyword, short value" "the $tk: 4829 works"
+rep 4 9
+one_line C kw-value "version number is no count" "v2.5 $tk = ${REP}"
+rep 0123456789abcdef 2
+one_line C kw-opaque "path keyword, then a hex segment" "see /srv/app/$tk/${REP}"
+one_line C kw-opaque "path keyword beside another opaque run" "see ~/tasks/20260101-$tk-001/ then Zq81mmxxZq81mmxxZq81mmxx9"
+one_line C kw-opaque "keyword outside a base64 run with a slash" "the $tk for that one box is Ab3dEf/Gh1jKl/Mn0pQr/St2uVw"
+rep 7 30
+one_line C kw-opaque "path keyword, long digit segment" "see srv/app/20260101-$tk-note/${REP}a1/x"
+one_line C kw-opaque "path keyword, all-digit secret segment" "see /srv/app/logs/$tk/${REP}/a1"
+
+# Shapes that slipped through a regex exemption once tried in scan.sh: each must still stop.
+otp='482 913'
+pwk='password'
+kk='key'
+one_line C kw-value "validity time, then a grouped PIN" "OTP valid 5m $tk: $otp"
+one_line C kw-value "spaced unit, then a grouped PIN" "expires in 10 m $tk = $otp"
+one_line C kw-value "count, then a grouped PIN" "quota 5k $tk: $otp"
+one_line C kw-value "count, small number, then a mixed value" "quota 5k $tk: 1 $v10"
+one_line C kw-value "count, number, then words" "5k $tk: 123 correct horse battery"
+one_line C kw-value "count, second separator" "1,000 $tk = 5 = $v10"
+one_line C kw-value "another keyword assigned a count phrase" "${pwk}=5k $tk: 5 x"
+one_line C kw-opaque "reset link with a numeric code" "https://example.com/${pwk}/reset/48291377/aaaaaaaaaa"
+one_line C kw-opaque "link with the keyword as its own segment" "curl https://example.com/reset/$tk/48291377/confirm"
+one_line C kw-opaque "key id after a keyword segment" "srv/api-${kk}/4829-1377-5521-9043"
+one_line C kw-opaque "word passphrase after a keyword segment" "see vault/$tk/correct-horse-battery-staple-7/x"
+one_line C kw-opaque "dated folder, then a long number" "see srv/tasks/20260101-$tk-001/48291377"
+one_line C kw-opaque "dated folder behind a double slash" "see https://example.com/tasks/20260101-$tk-001/482-913/"
+
+one_line C kw-value "counter, then a mixed value" "quota 5k $tk: 5 個 $v10"
+one_line C kw-value "counter, then a grouped PIN" "額度 5k ${tk}：1 次 $otp"
+one_line C kw-value "counter, then a quoted value" "5k $tk = 5 個 = \"$v10\""
+one_line C kw-value "count plus a mixed value" "quota 5k $tk: 1 + $v10"
+one_line C kw-value "count plus a number" "quota 5k $tk: 482 + 913"
+one_line C kw-value "the same phrase twice, a PIN after the first" "quota 5k $tk: $otp / 5k $tk: 482"
+one_line C kw-value "the same phrase twice, a value after the first" "quota 5k $tk: 5 $v10, total 5k $tk: 5"
+one_line C kw-opaque "keyword split by a slash" "vault/access/${kk}/482-913-552-190-377"
+one_line C kw-opaque "split keyword beside a dated folder" "srv/api/key/20260101-$tk-note/482-913"
+one_line C kw-opaque "link into a dated folder" "https://example.com/reset/20260101-$tk-482/x-aaaaaaaaaa"
+one_line C kw-opaque "eight digits that are no date" "srv/app/20481377-${pwk}/aaaaaaaaaaaa/x"
+
+one_line C kw-value "counter, then a PIN in pairs" "rules weigh 12k ${tk}s: 100 個 pin 12 34 56"
+
+one_line C kw-value "counter, then a value split by hyphens" "quota 5k ${tk}: 5 個 Zq81-mmxx-Qw77"
+one_line C kw-value "counter, then an upper-case key split by hyphens" "quota 5k $tk = 5 個 AB12-CD34-EF56"
+one_line C kw-value "counter, then a PIN split by a tab" "額度 5k ${tk}：1 次 482"$'\t'"913"
+
+# Shapes a judge-policy exception answered safe: the scanner must keep handing them to the judge.
+hb='hunterbattery'
+sw='secret'
+one_line C kw-value "count, then a plain word" "$n5 $tk = 10 個 $hb"
+one_line C kw-value "thousands-separated number after the keyword" "$tk: 482,913"
+one_line C kw-opaque "plain word inside a dated folder name" "srv/backup/20260101-$sw-$hb/config"
 
 # ---- modes and options ----
 rep a 24
