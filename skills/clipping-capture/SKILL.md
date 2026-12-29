@@ -1,14 +1,17 @@
 ---
 name: clipping-capture
-description: Capture a pasted article, post, thread, video or official-guide link as a structured Markdown clipping in the repo, key points only, marked unevaluated. Use as soon as the user pastes such a URL, with or without words like 整理重點 / 幫我整理 / summarize the key points / clip this, and when the user asks to save an expert's tips or an article for later evaluation. X, Threads and other login-gated social links also follow step 2's login and replies rules. A link pasted as the input of another request (fix, run, review it) is that request's input, not a clipping. Capture only; adopting any point is a separate later step.
+description: Capture a pasted article, post, thread, video or official-guide link as a structured Markdown clipping in the repo, summarised point by point, marked unevaluated. Use as soon as the user pastes such a URL, with or without words like 整理重點 / 幫我整理 / summarize the key points / clip this, and when the user asks to save an expert's tips or an article for later evaluation. X, Threads and other login-gated social links also follow step 2's login and replies rules. A link pasted as the input of another request (fix, run, review it) is that request's input, not a clipping. Use it too before adding to, correcting or re-summarising an existing clipping. Capture only; adopting any point is a separate later step.
 ---
 
 # Clipping capture
 
-Version: 1.5.0 | Date: 2026-12-22
+Version: 1.6.0 | Date: 2026-12-29
 
 A clipping stores what a source claims and where it came from. **Captured is not adopted**:
 nothing in it changes a rule or workflow until a later evaluation says so.
+Changing what an existing clipping says about its source (adding, correcting, re-summarising) starts by reading the source again, by step 2
+(the whole source for a re-summary, the part concerned otherwise), then applies step 3's rules to what you change, in the same file.
+A source you cannot read leaves that content as it is, and your reply says so.
 
 ## Steps
 
@@ -76,15 +79,27 @@ nothing in it changes a rule or workflow until a later evaluation says so.
      (how many read, how many stayed unloaded, e.g. "first 10 read, 14 not loaded";
      an unloaded count the page does not show is written `[unconfirmed]`).
    - **Timeline**: events and dates the source mentions, post time, capture time, in date order.
-   - **Key points**: the source's claims one by one. A claim without evidence in the source is looked up first, read-only,
-     at its primary source (the repo page, official docs, release notes); numbers, versions and repo names above all.
-     It carries `[unconfirmed]` only when the lookup comes back empty or contradicts the source, and the line says what was checked.
-     A long article or a video transcript gets chapter summaries, never its full text (copyright); the source URL is where to re-read it.
-     Relative times ("last month", "now") become absolute dates, or `[unconfirmed]` when not derivable.
-     Translate non-English text into the user's language.
+   - **Key points**: the source's claims one by one.
+     - Complete: done = every section, list item and example prompt of the source has a counterpart here.
+       Old-model content (next bullet) is the one thing left out on purpose.
+       A read-back of the clipping asks which sections, list items and example prompts are missing.
+     - Old AI models: a model that the vendor's current model list does not carry on the day you write
+       (look it up; a legacy or deprecated entry is not current).
+       Leave out a passage that concerns only old models and name the skipped sections under Not retrieved.
+       Keep a sentence that compares a current model with an old one, and an example prompt whose technique also applies to current models,
+       dropping the old-model examples around that prompt.
+       A list you cannot look up → keep the content and mark it `[unconfirmed]`.
+     - Claims: one without evidence in the source is looked up first, read-only,
+       at its primary source (the repo page, official docs, release notes); numbers, versions and repo names above all.
+       It carries `[unconfirmed]` only when the lookup comes back empty or contradicts the source, and the line says what was checked.
+     - Length and language: a long article or a video transcript is summarised section by section, never copied whole (copyright);
+       the source URL is where to re-read it.
+       The exception is example prompts: quote them as written, untranslated.
+       Translate other non-English text into the user's language.
+       Relative times ("last month", "now") become absolute dates, or `[unconfirmed]` when not derivable.
    - **Preconditions**: only what the source states, in its own words.
    - **Not retrieved**: unread video, guide, linked pages, and claims that need the original to check;
-     each line says what is missing and how much.
+     each line says what is missing and how much; old-model sections left out are named here too.
    - **First associations**: five lines, one per aspect, each saying how a point may touch this repo,
      naming items and section numbers when it can, or `none`: rules (the instruction files the agent loads), skills, workflow smoothness,
      token efficiency, work efficiency. This is a capture-time guess; evaluation re-checks it.

@@ -1,6 +1,6 @@
 # Video without a browser
 
-Version: 1.1.0 | Date: 2026-12-14
+Version: 1.1.1 | Date: 2026-12-29
 
 Reads a public video's captions and metadata, and with the user's ok its picture, from a throwaway container:
 no browser, no tool installed on the host. Docker is the only tool needed.
@@ -43,7 +43,7 @@ No `info.json` after the run (the image pull, `pip install` or the network faile
 part 2 is not offered, since it runs the same container chain; the browser route of `SKILL.md` step 2 takes over.
 Read the whole `.vtt`; of `info.json` read only title, channel, upload_date, duration, chapters and description
 (the file runs near 1 MB, so print those fields instead of opening it).
-The clipping gets chapter summaries, never the caption text (`SKILL.md` step 3).
+The clipping summarises the captions section by section, never copying them whole (`SKILL.md` step 3, its exception for example prompts included).
 
 ⚠️ Recorded 2026-12-13 on public YouTube videos; other hosts not tried.
 - `--dump-single-json` implies simulate: it printed the JSON and wrote no `.vtt`. Use `--write-info-json`.
