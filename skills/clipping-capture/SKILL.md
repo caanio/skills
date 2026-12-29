@@ -5,7 +5,7 @@ description: Capture a pasted article, post, thread, video or official-guide lin
 
 # Clipping capture
 
-Version: 1.6.0 | Date: 2026-12-29
+Version: 1.6.1 | Date: 2026-12-29
 
 A clipping stores what a source claims and where it came from. **Captured is not adopted**:
 nothing in it changes a rule or workflow until a later evaluation says so.
@@ -83,8 +83,9 @@ A source you cannot read leaves that content as it is, and your reply says so.
      - Complete: done = every section, list item and example prompt of the source has a counterpart here.
        Old-model content (next bullet) is the one thing left out on purpose.
        A read-back of the clipping asks which sections, list items and example prompts are missing.
-     - Old AI models: a model that the vendor's current model list does not carry on the day you write
-       (look it up; a legacy or deprecated entry is not current).
+     - Old AI models: a model outside the vendor's latest models on the day you write.
+       Look it up: where the vendor's model page sets its latest models apart from all or older ones, only the latest group counts;
+       in a single list, an entry marked legacy or deprecated is old.
        Leave out a passage that concerns only old models and name the skipped sections under Not retrieved.
        Keep a sentence that compares a current model with an old one, and an example prompt whose technique also applies to current models,
        dropping the old-model examples around that prompt.
