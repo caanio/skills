@@ -1,11 +1,11 @@
 ---
 name: clipping-capture
-description: Capture a pasted article, post, thread, video or official-guide link as a structured Markdown clipping in the repo, summarised point by point, marked unevaluated. Use as soon as the user pastes such a URL, with or without words like 整理重點 / 幫我整理 / summarize the key points / clip this, and when the user asks to save an expert's tips or an article for later evaluation. X, Threads and other login-gated social links also follow step 2's login and replies rules. A link pasted as the input of another request (fix, run, review it) is that request's input, not a clipping. Use it too before adding to, correcting or re-summarising an existing clipping. Capture only; adopting any point is a separate later step.
+description: Capture a pasted article, post, thread, video or official-guide link as a structured Markdown clipping in the repo, summarised point by point, marked unevaluated. Use as soon as the user pastes such a URL, with or without words like 整理重點 / 幫我整理 / summarize the key points / clip this, and when the user asks to save an expert's tips or an article for later evaluation. Threads and other login-gated social links also follow step 2's login and replies rules; an X (Twitter) link is off limits and is never opened. A link pasted as the input of another request (fix, run, review it) is that request's input, not a clipping. Use it too before adding to, correcting or re-summarising an existing clipping. Capture only; adopting any point is a separate later step.
 ---
 
 # Clipping capture
 
-Version: 1.6.1 | Date: 2026-12-29
+Version: 1.7.0 | Date: 2026-12-30
 
 A clipping stores what a source claims and where it came from. **Captured is not adopted**:
 nothing in it changes a rule or workflow until a later evaluation says so.
@@ -19,10 +19,14 @@ A source you cannot read leaves that content as it is, and your reply says so.
    with none, create `docs/clippings/pending/`.
    When the folder already holds clippings, use their language and heading wording for the sections in step 3; the section order in step 3 always holds.
 2. Read the whole source. Done = every part the page offers has been opened, or is listed under Not retrieved with what is missing and how much:
+   - **X is off limits** (x.com, twitter.com, t.co, and mirrors or readers that serve X posts): open none of them by any route
+     (browser, fetch tool, script, video download). The first paragraph of your reply says X is off limits and the link was not opened.
+     The user pasted no post text or screenshot → write no file for that link. Pasted → capture from what was pasted, and Basics says so.
+     A link to X inside another source goes under Not retrieved.
    - Open the page in a browser; read-only clicks in a logged-in session are fine; stop at a login, password or 2FA prompt:
      the user fills it in, and you enter nothing there.
    - Open every image on the page (screenshots, tables).
-   - Attached and referenced content is part of the source: an article attached to a post (an X Article card, a linked write-up)
+   - Attached and referenced content is part of the source: an article attached to a post (an article card, a linked write-up)
      and the original post a reply points to are each opened and read in full.
      A repost or copy → find the original post and record it in Basics.
    - **Video is the content; the post text is the recommendation.**
@@ -43,7 +47,7 @@ A source you cannot read leaves that content as it is, and your reply says so.
      you download the video in a container, [`video-container.md`](video-container.md) part 2); the user picks.
      A video download waits for the user's ok; a missing tool runs in a container, never installed on the host.
    - A thread or an outbound link you cannot fetch goes under Not retrieved. Fill no gap from memory.
-   - **X, Threads and other login-gated social posts**: **login first**.
+   - **Threads and other login-gated social posts**: **login first**.
      Before reading or writing anything, open the link in a browser session that is logged in
      (several browsers connected → the one the user's instructions name, else ask;
      the named one unreachable → no logged-in browser is reachable, so step 2 of this list applies).
@@ -59,15 +63,15 @@ A source you cannot read leaves that content as it is, and your reply says so.
         open every part up to N/N and record each link. A single long post is labelled "single post" in Basics.
      4. Replies: scroll down so they load, then collect every reply: top-level ones, those behind "Show probable spam",
         and each nested thread, opened one by one; the author's own replies are listed too.
-        A virtualised list (X keeps only the replies near the viewport in the page) is collected while scrolling,
+        A virtualised list (only the replies near the viewport stay in the page) is collected while scrolling,
         with the browser's element search, an accessibility-tree read or a read-only page script that clicks nothing.
         A reply cut off mid-text carries `[unconfirmed]`.
         ⚠️ Page-text extraction returns the main post only, replies excluded.
-        Recorded on real X and Threads links, 2026-11-25.
+        Recorded on real Threads links, 2026-11-25.
      5. Not retrieved lists "View quotes" and every reply or nested thread still unread, with the count
         (e.g. "nested replies: 6 of 8 threads read");
         Basics: see the **Basics** bullet under "Write one file per source" below.
-     The ⚠️ above was recorded on X and Threads only; on any other platform, apply the same points whenever its page shows a login wall.
+     The ⚠️ above was recorded on Threads only; on any other platform, apply the same points whenever its page shows a login wall.
 3. Write one file per source: `<folder>/<capture date YYYY-MM-DD>-<author or site>-<slug>.md`, sections in this order:
    - **Basics**, one item per line: source URL (tracking parameters removed), author, post date and time,
      capture date and method (how the page was read; a video that was read adds `; video: <method>`),
@@ -75,7 +79,7 @@ A source you cannot read leaves that content as it is, and your reply says so.
      `Images:` (count, seen or not; only when present),
      `Original:` (only for a repost or copy: the original post's URL and author), status `unevaluated`.
      A video's or guide's own origin (page, channel, release date, length) sits in the same section.
-     An X, Threads or other login-gated social source adds `Login: yes` and a `Replies:` line
+     A Threads or other login-gated social source adds `Login: yes` and a `Replies:` line
      (how many read, how many stayed unloaded, e.g. "first 10 read, 14 not loaded";
      an unloaded count the page does not show is written `[unconfirmed]`).
    - **Timeline**: events and dates the source mentions, post time, capture time, in date order.
@@ -83,6 +87,12 @@ A source you cannot read leaves that content as it is, and your reply says so.
      - Complete: done = every section, list item and example prompt of the source has a counterpart here.
        Old-model content (next bullet) is the one thing left out on purpose.
        A read-back of the clipping asks which sections, list items and example prompts are missing.
+     - In the author's terms: each point says what the source says, with its own names, terms and verbs;
+       your own reading goes under First associations. A source that numbers its points (12 tips) keeps that numbering and count;
+       a point left out as old-model content keeps its number and says it was skipped.
+     - Shape follows the source. A workflow account gives, per step, when it happens, what is done and what it achieved.
+       A vendor guide on choosing or prompting models gives, per task, the recommended model, the reason, what to avoid,
+       and the wording to add to or cut from a prompt. What the source does not state stays out.
      - Old AI models: a model outside the vendor's latest models on the day you write.
        Look it up: where the vendor's model page sets its latest models apart from all or older ones, only the latest group counts;
        in a single list, an entry marked legacy or deprecated is old.
