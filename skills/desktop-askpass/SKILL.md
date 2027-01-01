@@ -5,7 +5,7 @@ description: 'Run a command that needs a password without the password passing t
 
 # Desktop askpass
 
-Version: 1.0.1 | Date: 2026-12-08
+Version: 1.1.0 | Date: 2027-01-01
 
 Based on JJ's Linux/zenity version.
 
@@ -14,7 +14,8 @@ Tested on macOS (osascript backend): a typed secret matched its expected value
 a malformed `ASKPASS_TIMEOUT` (exit 2, no dialog), an AppleScript-injection prompt left no side effect,
 `sudo -A -v` authenticated through the dialog, and every sudo message in the failure table below was observed.
 Not tested here: the ssh and git invocations, the stdin consumers,
-and the Linux zenity path.
+the Linux path on a real desktop (zenity 3.44 and 4.0 were checked under Xvfb),
+the macOS confirm dialog and notification, and a FIDO key.
 
 The agent's shell has no controlling tty, so anything that prompts for a password
 hangs or fails. The fix is the askpass protocol: the program execs a helper,
@@ -75,6 +76,11 @@ SUDO_ASKPASS=<skill-dir>/scripts/askpass.sh sudo -A -v &&
   <skill-dir>/scripts/askpass.sh "LUKS passphrase:" | sudo -n cryptsetup open /dev/sdX vault
 ```
 
+OpenSSH also sends the helper questions that take no password, marked in `SSH_ASKPASS_PROMPT`:
+`confirm` (an `ssh-add -c` key use) shows OK/Cancel, and `none` (a FIDO touch) shows a notice.
+The first-connection host-key question carries no mark, so it arrives in the hidden box:
+tell the user to check the fingerprint and type `yes` there.
+
 Optional knobs: `ASKPASS_TITLE` (default `Claude Code`), `ASKPASS_TIMEOUT` (seconds, 1–86400, default 120),
 `ASKPASS_DISPLAY` (Linux only).
 
@@ -93,7 +99,7 @@ Optional knobs: `ASKPASS_TITLE` (default `Claude Code`), `ASKPASS_TIMEOUT` (seco
   Without that context the right answer is Cancel.
 - **One dialog per command.** Loop over hosts outside the helper, one invocation each, so every dialog names its host — or use keys.
 - **Tell a cancel from a wrong password.** The helper exits 1 on Cancel, 5 on timeout,
-  2 when no dialog could be shown or `ASKPASS_TIMEOUT` is out of range; in a pipe, `set -o pipefail` surfaces it.
+  2 when no dialog could be shown (on Linux, including an unreachable display) or `ASKPASS_TIMEOUT` is out of range; in a pipe, `set -o pipefail` surfaces it.
   Run by sudo, ssh or git, the helper's code is hidden: read the consumer's message (table below),
   and when it cannot say which happened, ask the user.
 - **Each prompt is answered fresh.** The secret lives only in the pipe between helper and program —
