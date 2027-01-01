@@ -1,5 +1,6 @@
 #!/bin/bash
-# test-scan.sh 1.1.2 — tests for scan.sh; needs bash, grep and the POSIX tools scan.sh itself uses.
+# test-scan.sh 1.2.0 — tests for scan.sh and for the commit commands SKILL.md and WORKTREE.md spell;
+# needs bash, git, grep and the POSIX tools scan.sh itself uses.
 # Usage: bash test-scan.sh    (exit 0 = every case passed)
 # Every sample that should hit is assembled at run time from pieces, so this file scanned by
 # scan.sh holds no line that reads as a credential.
@@ -401,6 +402,64 @@ chmod +x "$W/bin2/locale"
 PATH="$W/bin2:$PATH" bash "$S" --text < /dev/null > /dev/null 2>&1
 rc=$?
 [ "$rc" -eq 2 ] && ok "no UTF-8 locale fails" || bad "no UTF-8 locale: exit $rc"
+
+# ---- the documented commit commands carry any message through bash and zsh unrun ----
+# The commands are read out of the two documents, so a change back to an inline message fails here.
+cat > "$W/msg" <<'EOF_MSG'
+fix: keep the message whole
+
+1) x "
+`touch "$CANARY.backtick"` and $(touch "$CANARY.subst")
+EOF
+touch "$CANARY.after-eof"
+)"
+EOF_MSG
+
+# commit_script <doc> <out>: the doc's message-file removal and heredoc, then its first `git commit` command
+commit_script() {
+  awk -v msg="$W/msg" '
+    function body() { while ((getline l < msg) > 0) print l; close(msg) }
+    !wrote && /^ *rm -f .*message/ { sub(/^ */, ""); print; next }
+    !wrote && /^ *cat > .*message.*<<.GIT_HELPER_END.$/ { sub(/^ */, ""); print; inw = 1; next }
+    inw { if ($1 == "GIT_HELPER_END") { body(); print "GIT_HELPER_END"; inw = 0; wrote = 1 } next }
+    !seen && /^git .*commit / {
+      seen = 1; print
+      if ($0 ~ /<<.EOF.$/) { body(); print "EOF"; print ")\""; }
+      exit
+    }
+  ' "$1" > "$2"
+  grep -q '^cat > ' "$2" && grep -q '^git .*commit ' "$2"
+}
+
+for doc in SKILL.md WORKTREE.md; do
+  for sh in /bin/bash /bin/zsh; do
+    if [ ! -x "$sh" ]; then echo "[SKIP] $doc: no $sh"; continue; fi
+    R="$W/repo-$doc-${sh##*/}"
+    git init -q "$R" && git -C "$R" config user.name t && git -C "$R" config user.email t@example.com &&
+      git -C "$R" config commit.gpgsign false && git -C "$R" config core.hooksPath /dev/null &&
+      echo x > "$R/f" && git -C "$R" add f || { bad "$doc $sh: repo setup"; continue; }
+    mkdir -p "$R.tmp"
+    if ! commit_script "$HERE/$doc" "$R.sh"; then bad "$doc: no message heredoc or commit command found"; continue; fi
+    # noclobber and a message left by an earlier run: a write that fails must not get that one committed
+    { echo 'set -C'; sed -e "s|<tmp>|$R.tmp|g" -e "s|<top>|$R|g" "$R.sh"; } > "$R.run"
+    echo stale > "$R/.git/git-helper-message"
+    echo stale > "$R.tmp/message"
+    rm -f "$W"/canary.*
+    (cd "$R" && CANARY="$W/canary" "$sh" "$R.run" > "$R.out" 2>&1)
+    ran=$(cd "$W" && ls canary.* 2>/dev/null | tr '\n' ' ')
+    if [ -n "$ran" ]; then bad "$doc $sh: message text was run ($ran)"
+    elif [ "$(git -C "$R" log -1 --format=%B 2>/dev/null)" != "$(cat "$W/msg")" ]; then bad "$doc $sh: commit message differs ($(head -1 "$R.out"))"
+    else ok "$doc $sh: message committed whole, nothing run"
+    fi
+  done
+done
+
+# the run above tries each document's first commit command only, so no `commit -m` may stay behind
+for doc in SKILL.md WORKTREE.md; do
+  if grep -Fq 'commit -m' "$HERE/$doc"; then bad "$doc: still spells an inline commit message"
+  else ok "$doc: no inline commit message left"
+  fi
+done
 
 # ---- the scanner and this file hold no A line ----
 for f in "$S" "$HERE/test-scan.sh"; do

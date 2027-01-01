@@ -32,7 +32,7 @@ description: "Commit workflow: preview the commit, scan it for secrets and PII, 
 2. **Separate analysis from execution**:
    - Analysis (Steps 0–4): use only commands that leave the real index and working tree untouched —
      `git status`, `git diff`, `git log` (Step 3), `git fetch` and `git ls-remote` (Step 0),
-     `git rev-parse` and `git config` as lookups that only read,
+     `git rev-parse`, `git config` and `git hash-object` (no `-w`) as lookups that only read,
      and these writes, each to its own file only: Step 2's preview commands (the preview index, the path file, the diff file),
      Step 4's message heredoc (the message file), Step 2's scan run (the `--cleared-out` file),
      every scan run (`scan.sh`'s own temp directory), the held list (its own section) and the loop file (Step 6).
@@ -112,7 +112,7 @@ and Step 7 deals with the remote before the push.
    this session's continuation summary, recording that edit.
 
 On the auto path, Step 4 writes the block to every rule in it and skips only the draft display and its stop;
-Step 5 runs that block, every trailer included, with no go-ahead.
+Step 5 runs that block with no go-ahead.
 The "Rules applied" line and `git log -1 --format='%h %s%n%n%b'` go in the commit's entry in the loop file (Step 6),
 which reaches the user in the reply that stops or closes the loop.
 
@@ -321,8 +321,8 @@ a finding joins the stopping rows ruled on in the Step 4 reply.
   Test: every claim in the message must be locatable in the preview diff.
 - Write the commit message per the Commit Message Quality Standard below, in the language decided in Step 3.
   Name an issue as `Refs #<n>` or `for #<n>`.
-- **Scan the message** in text mode, trailers included, as two calls; its rows and a failure follow Step 2 (judge, Step 4 reply, end of run).
-  A failed message scan reruns the message file's write first, then the scan.
+- **Scan the message** in text mode, trailers included, as four calls (remove the old message file, write it, scan it, hash it); its rows and a failure follow Step 2 (judge, Step 4 reply, end of run).
+  A failed message scan reruns the message file's removal and write first, then the scan.
   It takes no `--cleared-out`: its B lines show only in its `summary:` count.
   A `closes` row means the host closes that issue once the commit reaches the default branch
   (`Fix #<n>`, and a type prefix right before the reference: `fix: #<n> …`).
@@ -333,14 +333,19 @@ a finding joins the stopping rows ruled on in the Step 4 reply.
   - Otherwise → reword the line so it names the issue as `Refs #<n>` or `for #<n>`, then write and scan the message again.
 
   ```bash
+  rm -f "$(git rev-parse --path-format=absolute --git-path git-helper-message)"
   cat > "$(git rev-parse --path-format=absolute --git-path git-helper-message)" <<'GIT_HELPER_END'
   <the message, trailers included>
   GIT_HELPER_END
   bash "<skill dir>/scan.sh" --text --file "$(git rev-parse --path-format=absolute --git-path git-helper-message)"; echo "exit: $?"
+  git hash-object "$(git rev-parse --path-format=absolute --git-path git-helper-message)"
   ```
 
-  The `git commit` heredoc in the block carries this file's text byte for byte;
-  any change to the message is written to the file and scanned again, on either path.
+  The removal keeps a failed write from leaving an earlier message to be scanned and committed.
+  Step 5 commits this file itself (`git commit -F`). ⚠️ A message inside `"$(…)"` gets run as commands by macOS's `/bin/bash` 3.2 once it holds a `)` or a quote.
+  No line of the message may be exactly `GIT_HELPER_END`.
+  Keep the hash; any change to the message is written to the file, scanned and hashed again, on either path,
+  and a change after the draft went out also needs a new draft and a new go-ahead.
 - Every rule in this step binds the Auto path too, except showing the draft and stopping for the go-ahead.
 - **Body length follows the why.** A body that keeps growing has usually drifted
   into what/how — cut back to the sentences that answer "why does this change
@@ -367,14 +372,16 @@ a finding joins the stopping rows ruled on in the Step 4 reply.
   3. the commit's path file, the same quoted heredoc as Step 2;
   4. `add` reading the commit's path file, in Core Rule 1's command form (written out in the example below);
   5. `git write-tree`, which Step 5 compares to Step 2's tree hash;
-  6. the full `git commit` heredoc (required for multi-line messages) with every
-     trailer your environment appends (e.g. a `Co-Authored-By:` line).
+  6. `git hash-object` on the message file, which Step 5 compares to Step 4's hash;
+  7. `git commit -F` with the message file.
+     The block holds no message text, so the reply prints the message file's text byte for byte right above it.
+     The file holds every trailer your environment appends (e.g. a `Co-Authored-By:` line).
   The commit's path file also takes the old path of a rename and a path deleted in the working tree
   (`D`, written like any other line; a name-swap deletion follows Core Rule 1); `git add` stages both removals.
   What the user approves is exactly what lands in the log, until a Step 7 sync replays it.
   The push gets its own block in Step 7, after Step 6's review loop.
 - **The reply is the commit's one stop**: Step 0's fetch result and the overlap line when there is one, Step 1's list with any dropped path and any held edit in its files,
-  the diff scan and the message scan shown as Step 2 says with the judge's answer and any stopping rows numbered, Step 3's verdict, then the block,
+  the diff scan and the message scan shown as Step 2 says with the judge's answer and any stopping rows numbered, Step 3's verdict, the message in full, then the block,
   and the closing lines below.
 - **Closing lines and replies** — every stop this skill makes: this commit draft (one made inside Step 6 included, when it left the Auto path), Step 7's pull offer,
   Step 7's ruling on a sync's stopping rows, and the push draft.
@@ -404,7 +411,7 @@ a finding joins the stopping rows ruled on in the Step 4 reply.
     (`Message scan: summary: A=0 C=0 B=0 · exit: 0 (command unchanged)`); with no such command in view, the scan shows in full;
   - a scan with an A or C row, or a failure, shows its command and raw output in full, and the judge's answer, as Step 2 says.
 
-  Step 1's list, the overlap line, the block and the "Rules applied" line show in full: the list and the block are what the go-ahead approves.
+  Step 1's list, the overlap line, the message, the block and the "Rules applied" line show in full: the list, the message and the block are what the go-ahead approves.
   On the Auto path, the commit's loop-file entry applies this rule to what it holds.
 
 **Example output:**
@@ -428,6 +435,15 @@ summary: A=0 C=0 B=0
 exit: 0
 Language: last 10 commits English → English
 
+Message:
+
+feat: Add automatic database backup
+
+Prevents data loss on unexpected shutdowns. Previously there was
+no recovery path if the process was killed mid-write.
+
+Co-Authored-By: <assistant> <noreply@example.com>
+
 These are the exact commands I will run, one call each:
 
 cat > "$(git rev-parse --path-format=absolute --git-path git-helper-unstage)" <<'GIT_HELPER_END'
@@ -445,15 +461,9 @@ git -C "$(git rev-parse --show-toplevel)" --literal-pathspecs add --pathspec-fro
 
 git write-tree
 
-git commit -m "$(cat <<'EOF'
-feat: Add automatic database backup
+git hash-object "$(git rev-parse --path-format=absolute --git-path git-helper-message)"
 
-Prevents data loss on unexpected shutdowns. Previously there was
-no recovery path if the process was killed mid-write.
-
-Co-Authored-By: <assistant> <noreply@example.com>
-EOF
-)"
+git commit -F "$(git rev-parse --path-format=absolute --git-path git-helper-message)"
 
 Rules applied: type=feat · subject 35 chars · imperative mood ·
 why-only body · scan: A=0, C=1 cleared by the judge, B=2 cleared by rule (output above) · message scan clean ·
@@ -469,7 +479,8 @@ On the Auto path, run the Step 4 block now. Otherwise, only after the user answe
 with a reply that runs it (Step 4's closing lines: `commit`, or `ok` under a recommendation to commit, numbered or not),
 run the block unchanged via the **Bash tool**, one command per call, in order.
 
-`git write-tree` printing anything other than Step 2's tree hash means the files changed after the preview:
+`git write-tree` printing anything other than Step 2's tree hash means the files changed after the preview,
+and `git hash-object` printing anything other than Step 4's means the message file did:
 stop before the commit, show both hashes, say the block's staging commands already ran,
 and start again at Step 1 on the manual path, which now lists those paths as staged.
 

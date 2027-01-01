@@ -25,7 +25,7 @@ Accepted: one git command per call with literal absolute paths, `GIT_INDEX_FILE`
 `git ls-remote --exit-code --heads <remote> <ref>` and the `git config` lookups before it (2026-12-23);
 `git pull --rebase --autostash`, the `HEAD...@{u}` / `@{u}...HEAD` diffs, `git rev-parse 'stash@{0}'`
 and `git stash list --format='%gd %H %gs'`, as `SKILL.md` writes them;
-`git commit -m "$(cat <<'EOF' … EOF)"`, its message mentioning git included; a quoted heredoc writing a file;
+`git hash-object <literal path>` and `git commit -F <literal path>` (2027-01-01); a quoted heredoc writing a file;
 a pipe of non-git commands over files whose path and pattern hold no `git`;
 `bash <skill dir>/scan.sh … ; echo "exit: $?"`, its path holding `git`, with no pipe.
 
@@ -84,13 +84,15 @@ bash <skill dir>/scan.sh --file <tmp>/preview.diff --cleared-out <tmp>/cleared; 
 
 Clean, the judge and the display follow `SKILL.md` Step 2; the `git diff --cached --output=…` call must also have exited 0.
 
-**Step 4 message scan.** Two calls, as in `SKILL.md` Step 4:
+**Step 4 message scan.** Four calls, as in `SKILL.md` Step 4:
 
 ```bash
+rm -f <tmp>/message
 cat > <tmp>/message <<'GIT_HELPER_END'
 <the message, trailers included>
 GIT_HELPER_END
 bash <skill dir>/scan.sh --text --file <tmp>/message; echo "exit: $?"
+git hash-object <tmp>/message
 ```
 
 **Step 4.** Read the draft's diff from `<tmp>/preview.diff`. Run the staged list's `git diff` as `SKILL.md` writes it,
@@ -114,16 +116,15 @@ git -C <top> --literal-pathspecs add --pathspec-from-file=<tmp>/paths
 
 git write-tree
 
-git commit -m "$(cat <<'EOF'
-<message and trailers, as in SKILL.md>
-EOF
-)"
+git hash-object <tmp>/message
+
+git commit -F <tmp>/message
 ```
 
 Staged list empty → leave out the unstage file and `reset`.
 No commits yet and the list not empty → replace those two with `git read-tree --empty`.
 In the draft, `<top>` and `<tmp>` appear as the literal paths the lookups printed.
-Step 5 compares `git write-tree` with Step 2's hash exactly as `SKILL.md` says.
+Step 5 compares `git write-tree` and `git hash-object` with their earlier hashes exactly as `SKILL.md` says.
 
 **Step 7 sync scan.** Two calls write the diff, then **Step 2 scan** above reads it:
 
