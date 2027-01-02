@@ -5,7 +5,7 @@ description: 'Run a command that needs a password without the password passing t
 
 # Desktop askpass
 
-Version: 1.1.0 | Date: 2027-01-01
+Version: 1.1.1 | Date: 2027-01-02
 
 Based on JJ's Linux/zenity version.
 

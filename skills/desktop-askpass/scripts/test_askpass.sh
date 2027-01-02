@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # test_askpass.sh — stubbed tests for askpass.sh; no dialog is ever shown.
-# Version: 1.0.0
+# Version: 1.1.0
 # Usage: bash test_askpass.sh
 set -u
 
@@ -16,10 +16,15 @@ S
 cat > "$tmp/bin/zenity" <<'S'
 #!/bin/sh
 printf '%s\n' "$@" > "$STUB_DIR/args"
+printf '%s\n' "${LC_ALL-unset}" > "$STUB_DIR/lc_all"
 [ -z "${Z_ERR-}" ] || echo "$Z_ERR" >&2
 [ -z "${Z_OUT-}" ] || echo "$Z_OUT"
 [ -z "${Z_SLEEP-}" ] || { echo $$ > "$STUB_DIR/pid"; exec sleep "$Z_SLEEP"; }
 exit "${Z_RC:-0}"
+S
+cat > "$tmp/bin/locale" <<'S'
+#!/bin/sh
+echo "${FAKE_CHARMAP-UTF-8}"
 S
 cat > "$tmp/bin/osascript" <<'S'
 #!/bin/sh
@@ -34,7 +39,7 @@ printf '%s\n' "$@" > "$STUB_DIR/notify"
 S
 chmod +x "$tmp/bin/"*
 # A PATH without notify-send, holding only what the helper itself calls.
-cp "$tmp/bin/uname" "$tmp/bin/zenity" "$tmp/nonotify/"
+cp "$tmp/bin/uname" "$tmp/bin/zenity" "$tmp/bin/locale" "$tmp/nonotify/"
 for tool in ps mktemp grep rm sed; do ln -s "$(command -v "$tool")" "$tmp/nonotify/$tool"; done
 
 fails=0
@@ -43,7 +48,7 @@ bash_bin=$(command -v bash)
 # run <os> <prompt> [VAR=value...] — sets $rc, $out, $err; stub records land in $tmp.
 run() {
   local os=$1 prompt=$2; shift 2
-  rm -f "$tmp/args" "$tmp/script" "$tmp/notify"
+  rm -f "$tmp/args" "$tmp/script" "$tmp/notify" "$tmp/lc_all"
   out=$(env -u SSH_ASKPASS_PROMPT -u ASKPASS_TIMEOUT PATH="$tmp/bin:$PATH" STUB_DIR="$tmp" FAKE_OS="$os" "$@" \
     "$bash_bin" "$here/askpass.sh" "$prompt" 2>"$tmp/err")
   rc=$?
@@ -142,6 +147,22 @@ for kind in "" confirm; do
   check "linux ${kind:-entry}: killing the helper closes the dialog" test -z "$(ps -o pid= -p "$dialog")"
   kill "$dialog" 2>/dev/null
 done
+
+# zenity reads a leading zero as octal, so the timeout has to arrive in plain decimal.
+for pair in 08:8 0120:120; do
+  run Linux "pin:" ASKPASS_TIMEOUT="${pair%:*}"
+  check "linux: ASKPASS_TIMEOUT=${pair%:*} reaches zenity as ${pair#*:}" has "--timeout=${pair#*:}"
+done
+
+# Under the C locale zenity rejects the title's dash and no dialog shows.
+lc_all() { cat "$tmp/lc_all" 2>/dev/null; }
+run Linux "pin:" FAKE_CHARMAP=ANSI_X3.4-1968 LC_ALL=C
+check "linux: the C locale runs zenity under C.UTF-8" test "$(lc_all)" = C.UTF-8
+run Linux "pin:" LC_ALL=zh_TW.UTF-8
+check "linux: a UTF-8 locale is left alone" test "$(lc_all)" = zh_TW.UTF-8
+# Only the C locale is overridden: another charset keeps the encoding its consumer expects.
+run Linux "pin:" FAKE_CHARMAP=ISO-8859-1 LC_ALL=de_DE.ISO-8859-1
+check "linux: a legacy charset is left alone" test "$(lc_all)" = de_DE.ISO-8859-1
 
 # Without the stderr file an unreachable display would read as Cancel.
 printf '#!/bin/sh\nexit 1\n' > "$tmp/bin/mktemp"; chmod +x "$tmp/bin/mktemp"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # askpass.sh — askpass helper: ask the desktop user for a secret in a GUI dialog.
-# Version: 1.1.0
+# Version: 1.1.1
 # Usage: askpass.sh [prompt]   (sudo -A, ssh and git pass their prompt as argv[1])
 # Backend: osascript on macOS, zenity on Linux (X11, or Wayland through XWayland).
 # Output: the secret on stdout and nowhere else — it never enters the calling agent's transcript.
@@ -27,6 +27,8 @@ esac
 if [ "${#timeout}" -gt 5 ] || [ "$((10#$timeout))" -le 0 ] || [ "$((10#$timeout))" -gt 86400 ]; then
   echo "askpass: ASKPASS_TIMEOUT must be an integer from 1 to 86400 seconds" >&2; exit 2
 fi
+# zenity parses its options as C integers, where a leading zero means octal.
+timeout=$((10#$timeout))
 
 # Runs zenity and exits. zenity exits 5 on timeout, and 1 both on Cancel and when it cannot open the display;
 # only its stderr tells them apart. That stderr goes to a file: GTK warnings must not reach the consumer.
@@ -118,6 +120,9 @@ APPLESCRIPT
     # The agent's shell usually has no DISPLAY; fall back to the X11 session.
     export DISPLAY="${ASKPASS_DISPLAY:-${DISPLAY:-:1}}"
     export XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}"
+    # Under the C or POSIX locale zenity fails on the title's non-ASCII dash, and no dialog shows.
+    # Other charsets are left alone, so one that works (ISO-8859-1) keeps its password encoding.
+    [ "$(locale charmap 2>/dev/null)" != ANSI_X3.4-1968 ] || export LC_ALL=C.UTF-8
     if [ "$kind" = none ]; then
       # notify-send reads backslash escapes in the body, and notification servers may read it as markup.
       body=$(printf '%s' "$prompt" | sed 's/\\/\\\\/g; s/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')
